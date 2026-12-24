@@ -1999,7 +1999,7 @@ function games() {
 // ===================== boot =====================
 (async () => {
   try {
-    const get = async n => (await fetch(`data/${n}.json`)).json();
+    const get = async n => (await fetch(`data/${n}.json`, {cache: "no-cache"})).json();
     const [nba, nfl, mlb, poker, own, takes] = await Promise.all(["nba", "nfl", "mlb", "poker", "owners", "takes"].map(get));
     Object.assign(DB, {nba, nfl, mlb, poker, owners: own, takes});
     $("#gen").textContent = `Data as of ${nba.generated}.`;
