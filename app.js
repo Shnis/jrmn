@@ -280,7 +280,7 @@ function home() {
     <div><div class="sec-h"><h2>Reigning champions</h2></div>
       <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))">
       ${champs.map(c => `<a href="#${c.sp}-team-${esc(c.t)}" class="owner hchamp" style="text-align:center;justify-items:center"><div class="hc-row"><span class="hc-tro" aria-hidden="true">${realTrophy(c.sp, 62)}</span>${logo(c.sp, c.t, "lg")}</div><span class="dim small">${SPORT[c.sp].label} · ${esc(c.s)}</span><span class="who">${tname(c.sp, c.t)}</span></a>`).join("")}
-      <a href="#poker-tours" class="owner" style="text-align:center;justify-items:center"><span class="medal m1" style="width:64px;height:64px;font-size:26px">1</span><span class="dim small">Poker · ${esc(lastTour.name)}</span><span class="who">${esc(lastTour.medals[0])}</span></a>
+      <a href="#poker-tours" class="owner hchamp" style="text-align:center;justify-items:center"><div class="hc-row"><span class="hc-tro" aria-hidden="true">${realTrophy("poker", 86)}</span></div><span class="dim small">Poker · ${esc(lastTour.name)}</span><span class="who">${esc(lastTour.medals[0])}</span></a>
       </div></div>
     <div><div class="sec-h"><h2>Explore</h2></div>
       <ul class="list">
@@ -627,7 +627,7 @@ function assetLine(sp, i) {
     return `<div class="asset"><div>${base}<small>Became #${i.no} ${esc(i.n)} · ${i.gp ? `${f1(i.avg)} per game over ${i.gp} ${unit}` : "no games yet"}${i.now ? " · now " + esc(team(sp, i.now).name) : ""}</small></div><div class="v">${i.gp ? f0(i.tot) : ""}</div></div>`;
   }
   const p = player(sp, i.pid);
-  return `<div class="asset"><div><b>${esc(i.n)}</b> <span class="dim small">${esc(i.pos)}</span>${p.inj ? ` <span class="tag inj">${esc(p.inj)}</span>` : ""}<small>${i.gp ? `${f1(i.avg)} per game over ${i.gp} ${unit} since` : "No games since"}${i.now && i.now !== undefined ? " · now " + esc(team(sp, i.now).name) : " · now a free agent"}</small></div><div class="v">${i.gp ? f0(i.tot) : ""}</div></div>`;
+  return `<div class="asset"><div><b>${esc(i.n)}</b> <span class="dim small">${esc(i.pos)}</span>${p.inj ? ` <span class="tag inj"${DYN(sp) && injOutlook(sp, i.pid) ? ` data-tip="${esc(injTag(sp, i.pid))}"` : ""}>${esc(p.inj)}</span>` : ""}<small>${i.gp ? `${f1(i.avg)} per game over ${i.gp} ${unit} since` : "No games since"}${i.now && i.now !== undefined ? " · now " + esc(team(sp, i.now).name) : " · now a free agent"}</small></div><div class="v">${i.gp ? f0(i.tot) : ""}</div></div>`;
 }
 // ---------- trade verdicts: the JRMN desk (per-game value, not raw totals) ----------
 const TODAY = new Date("2026-12-24T12:00:00");
@@ -682,6 +682,39 @@ function ageFactor(sp, pos, age) {
 }
 const WINDOW = [1, .85, .72, .61, .52], WSUM = WINDOW.reduce((a, b) => a + b, 0);
 const DYN = sp => sp === "nba" || sp === "nfl";
+// ---- injuries: weigh by how serious and how long, not just the tag ----
+// typical weeks out by body part (basketball; Sleeper gives no return dates), and what lingers after
+const INJ_WEEKS = {Achilles: 40, Knee: 5, Foot: 5, Toe: 3, Ankle: 2.5, Hamstring: 3, Calf: 3, Groin: 2.5, Quadriceps: 3, Hip: 2.5, Back: 2.5,
+  Shoulder: 3, Oblique: 3, Leg: 3, Wrist: 3, Hand: 2.5, Thumb: 2.5, Finger: 1.5, Elbow: 3, Concussion: 1.5, Illness: 1, Personal: 1, Rest: .3, Undisclosed: 2};
+function seasonWeeksLeft(sp) {
+  const D = L(sp), m = /week (\d+)/i.exec(D.status || ""), wk = m ? +m[1] : 0;
+  if (/playoff/i.test(D.status || "")) return 2;
+  if (/off|complete|draft/i.test(D.status || "")) return 0;
+  return Math.max(1, (D.reg_weeks || 14) + 3 - wk);
+}
+function injOutlook(sp, pid) {
+  const p = player(sp, pid), st = p.inj || "";
+  if (!st) return null;
+  const body = p.injb || "", out = p.outw ?? 0, left = seasonWeeksLeft(sp);
+  let wks, carry = 0, decline = 1, sev;
+  if (/^(DTD|Questionable|GTD|Day)/i.test(st)) { wks = .3; sev = "day to day"; }
+  else if (/Doubtful/i.test(st)) { wks = 1; sev = "likely to miss a game or two"; }
+  else if (/Sus/i.test(st)) { wks = 1; sev = "suspended"; }
+  else {
+    const base = sp === "nba" ? (INJ_WEEKS[body] ?? 2.5) : /IR|PUP|NA/i.test(st) ? 6 : 1.5;
+    // a long absence is itself a sign of a serious injury: expect at least as long again as half of it
+    wks = out < 0 ? left : Math.max(base - out, out * .5, .5);
+    if (/IR|PUP|NA/i.test(st) && sp === "nba") wks = Math.max(wks, 6);
+    if (body === "Achilles") { carry = .4; decline = .9; }
+    else if (body === "Knee" && (out >= 6 || out < 0)) { carry = .15; decline = .96; }
+    else if (out < 0 || wks >= left) carry = .1;
+    sev = wks >= left ? "likely out for the rest of the season" : `about ${Math.max(1, Math.round(wks))} more week${Math.round(wks) > 1 ? "s" : ""} out`;
+  }
+  const miss = left ? Math.min(1, wks / left) : 0;
+  const share = left / ((L(sp).reg_weeks || 14) + 3);   // how much of this season is still to play
+  return {st, body, out, wks, miss, carry, decline, sev, left, cost: miss * share};
+}
+const injTag = (sp, pid) => { const o = injOutlook(sp, pid); return o ? `${o.st}${o.body ? " (" + o.body.toLowerCase() + ")" : ""}, ${o.sev}` : ""; };
 function dynastyValue(sp, x) {
   // 5-year value, scaled so a prime player who holds steady keeps his current value
   const p = x.i.pid ? player(sp, x.i.pid) : null, pos = x.i.pos || (p && p.pos) || "";
@@ -689,7 +722,15 @@ function dynastyValue(sp, x) {
   if (age == null || !x.avg) return {dv: x.value, age, f5: 1};
   const f0 = Math.max(.03, ageFactor(sp, pos, age));
   let dv = 0;
-  WINDOW.forEach((w, y) => { const a = x.avg * ageFactor(sp, pos, age + y) / f0; dv += (Math.max(0, a - x.repl) + a * .08) * w; });
+  // injuries: this season loses the share he'll miss, next season what lingers, and a lasting dip for the worst ones
+  const io = x.inj ? injOutlook(sp, x.i.pid) : null;
+  WINDOW.forEach((w, y) => {
+    // missed games take away part of a season; only the worst injuries lower his level for good
+    let a = x.avg * ageFactor(sp, pos, age + y) / f0;
+    if (io && y > 0) a *= io.decline;
+    const played = io ? (y === 0 ? 1 - io.cost : y === 1 ? 1 - io.carry : 1) : 1;
+    dv += (Math.max(0, a - x.repl) + a * .08) * w * played;
+  });
   const f5 = ageFactor(sp, pos, age + 4) / f0;
   return {dv: dv / WSUM, age, f5};
 }
@@ -749,8 +790,8 @@ function todayValue(sp, t, tm, depth = 0) {
       row.title = (imp.titles || []).length && imp.trd ? base * .5 * Math.min(1, (imp.tst || 0) / imp.trd) * Math.max(0, Math.min(1, q - .6)) : 0;
       if (i.now === tm) {
         const lvl = curLevel(sp, i, x);
-        const d = dynastyValue(sp, {i, ...x, avg: lvl, value: Math.max(0, lvl - x.repl) + lvl * .08});
-        row.fut = d.dv * FUT; row.state = "kept"; row.age = d.age; row.f5 = d.f5;
+        const d = dynastyValue(sp, {i, ...x, avg: lvl, value: Math.max(0, lvl - x.repl) + lvl * .08, inj: true});
+        row.fut = d.dv * FUT; row.state = "kept"; row.age = d.age; row.f5 = d.f5; row.inj = injTag(sp, i.pid);
       } else {
         const t2 = depth < 3 && laterTrade(sp, t, tm, j => (j.k === "p" && j.pid === i.pid) || (i.k === "pick" && j.k === "pick" && j.season === i.season && j.round === i.round && j.orig === i.orig));
         if (t2) { const r = todayValue(sp, t2, tm, depth + 1), n = Object.entries(t2.sides).filter(([k]) => k !== tm).flatMap(([, its]) => its).filter(j => j.k !== "faab").length || 1; row.fut = r.v / n; row.state = "flipped"; row.flip = t2; }
@@ -884,7 +925,7 @@ function dynastyRead(sp, v) {
     const since = st_ ? `${st_} start${st_ > 1 ? "s" : ""} for them, ${f0(pts)} pts${won ? `, swung ${won} win${won > 1 ? "s" : ""}` : ""}${titles.length ? `, part of the ${titles.join(" and ")} title run` : ""}` : "no starts for them yet";
     // today
     const nm = r => esc(r.i.n || pickName(sp, r.i));
-    const now = tv.rows.map(r => r.state === "kept" ? `${nm(r)} still there${r.age != null ? ` (age ${Math.floor(r.age)}${r.f5 >= 1.03 ? ", rising" : r.f5 <= .97 ? ", past his peak" : ""})` : ""}`
+    const now = tv.rows.map(r => r.state === "kept" ? `${nm(r)} still there${r.age != null ? ` (age ${Math.floor(r.age)}${r.f5 >= 1.03 ? ", rising" : r.f5 <= .97 ? ", past his peak" : ""}${r.inj ? "; " + esc(r.inj) : ""})` : r.inj ? ` (${esc(r.inj)})` : ""}`
       : r.state === "flipped" ? `${nm(r)} flipped for ${esc((r.flip.sides[x.tm] || []).map(j => j.n || pickName(sp, j)).join(", ") || "picks")}`
       : r.state === "pick" ? `${nm(r)} still to come`
       : r.state === "dropped" ? `${nm(r)} cut` : `${nm(r)} gone`).join("; ");
@@ -904,7 +945,7 @@ function verdictBlock(sp, t) {
    <div class="vd-body"><p class="vd-call"><b>The JRMN desk:</b> ${esc(tk ? tk.t : v.call)}</p>
    ${v.dyn && !t.reversed ? dynastyRead(sp, v) : ""}
    ${v.notes.map(n => `<div class="vd-n">${logo(sp, n.s.tm)}<div><b>${esc(n.s.name)}</b><div class="vd-ps">${line(n) || '<span class="dim small">Nothing on record</span>'}</div></div></div>`).join("")}
-   <p class="small dim">${v.dyn ? "How this is judged: from today's view of a dynasty league. Each side gets credit for what it has already banked (starter points above a typical starter at the position, wins those points swung, and title runs the players started in), plus what it still holds. Players still on the roster are valued on their per-game level while healthy (games missed to injury don't count against anyone), carried over the next five years on an age curve for their position, so young players still climbing gain value and veterans past their peak lose it. A player traded on is worth whatever he was flipped for, a player cut is worth nothing more, and unused picks are valued by round. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Where each team stood when it made the deal (contending, on the bubble or rebuilding) is shown for context." : "How this is judged: points per game while healthy (games missed to injury don't count against anyone), compared with a typical rostered player at the same position. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Short samples since the trade are blended with the player's full season, and unused picks are valued by round."}</p></div></details>`;
+   <p class="small dim">${v.dyn ? "How this is judged: from today's view of a dynasty league. Each side gets credit for what it has already banked (starter points above a typical starter at the position, wins those points swung, and title runs the players started in), plus what it still holds. Players still on the roster are valued on their per-game level while healthy, carried over the next five years on an age curve for their position, so young players still climbing gain value and veterans past their peak lose it. Injuries are weighed by how serious they are, not by the tag: a day-to-day or a short absence barely moves the grade, while an injury expected to wipe out the rest of the season costs this season's value, and the worst ones (an Achilles, or a knee that has kept him out for weeks) also cost some of next season and a little after. With no return dates from Sleeper, the length is estimated from the body part and how long he has already been out. A player traded on is worth whatever he was flipped for, a player cut is worth nothing more, and unused picks are valued by round. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Where each team stood when it made the deal (contending, on the bubble or rebuilding) is shown for context." : "How this is judged: points per game while healthy (games missed to injury don't count against anyone), compared with a typical rostered player at the same position. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Short samples since the trade are blended with the player's full season, and unused picks are valued by round."}</p></div></details>`;
 }
 function tradeCard(sp, t) {
   if (t.partial) return partialCard(sp, t);
@@ -1503,7 +1544,36 @@ function realTrophy(sp, size = 150) {
     <radialGradient id="${u}sb" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#d8dde4"/><stop offset=".8" stop-color="#7f8793"/><stop offset="1" stop-color="#4a505a"/></radialGradient>
     <radialGradient id="${u}wb" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#ece7dc"/><stop offset="1" stop-color="#9c968b"/></radialGradient></defs>`;
   let body = "";
-  if (sp === "nba") {
+  if (sp === "poker") {
+    // championship bracelet: gold link band on a velvet cushion, diamond-set face plate with a spade
+    const cx = 60, cy = 74, rx = 40, ry = 27;
+    const pt = (t, r = 1) => [cx + Math.cos(t) * rx * r, cy + Math.sin(t) * ry * r];
+    const arc = (a0, a1) => { const [x0, y0] = pt(a0), [x1, y1] = pt(a1); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${rx} ${ry} 0 0 ${a1 > a0 ? 1 : 0} ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+    const seams = (a0, a1, n, w) => Array.from({length: n - 1}, (_, k) => { const t = a0 + (a1 - a0) * (k + 1) / n; const nx = Math.cos(t) / rx, ny = Math.sin(t) / ry, l = Math.hypot(nx, ny), [x, y] = pt(t), h = w / 2 - .4; return `<path d="M${(x - nx / l * h).toFixed(1)} ${(y - ny / l * h).toFixed(1)} L${(x + nx / l * h).toFixed(1)} ${(y + ny / l * h).toFixed(1)}" stroke="#5e400a" stroke-width=".8" opacity=".8"/>`; }).join("");
+    const studs = Array.from({length: 10}, (_, k) => { const t = Math.PI * (.06 + k * .098); if (t > Math.PI * .3 && t < Math.PI * .7) return ""; const [x, y] = pt(t); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.7" fill="url(#${u}dia)" stroke="#7a5410" stroke-width=".3"/>`; }).join("");
+    const pave = Array.from({length: 24}, (_, k) => { const t = k / 24 * Math.PI * 2; return `<circle cx="${(60 + Math.cos(t) * 20.5).toFixed(1)}" cy="${(100 + Math.sin(t) * 15.5).toFixed(1)}" r="1.5" fill="url(#${u}dia)" stroke="#8a6214" stroke-width=".3"/>`; }).join("");
+    body = base(30, "g") + `
+    <defs><linearGradient id="${u}gv" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff2b8"/><stop offset=".35" stop-color="#e9c25a"/><stop offset=".7" stop-color="#a8761a"/><stop offset="1" stop-color="#6b4a0c"/></linearGradient>
+      <radialGradient id="${u}vel" cx=".5" cy=".3" r=".75"><stop offset="0" stop-color="#7b4fd6"/><stop offset=".6" stop-color="#3d1d82"/><stop offset="1" stop-color="#1c0b45"/></radialGradient>
+      <radialGradient id="${u}dia" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#e4f3ff"/><stop offset="1" stop-color="#8fb3cf"/></radialGradient>
+      <radialGradient id="${u}enm" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#3b2860"/><stop offset="1" stop-color="#0b0712"/></radialGradient></defs>
+    <path d="M22 127 Q20 112 40 109 L80 109 Q100 112 98 127 Q60 135 22 127Z" fill="url(#${u}vel)"/>
+    <path d="M28 114 Q60 107 92 114" stroke="#a78bfa" stroke-width=".8" fill="none" opacity=".6"/>
+    <path d="${arc(Math.PI * 1.02, Math.PI * 1.98)}" fill="none" stroke="url(#${u}gv)" stroke-width="6" style="filter:brightness(.7)"/>
+    ${seams(Math.PI * 1.02, Math.PI * 1.98, 14, 6)}
+    <path d="${arc(-Math.PI * .02, Math.PI * 1.02)}" fill="none" stroke="url(#${u}gv)" stroke-width="9"/>
+    <path d="${arc(Math.PI * .04, Math.PI * .96)}" fill="none" stroke="#fff6cf" stroke-width="1" opacity=".6" transform="translate(0 -3)"/>
+    ${seams(-Math.PI * .02, Math.PI * 1.02, 16, 9)}
+    ${studs}
+    <path d="M36 89 Q36 82 43 82 L77 82 Q84 82 84 89 L84 111 Q84 118 77 118 L43 118 Q36 118 36 111Z" fill="url(#${u}g)" stroke="#5e400a" stroke-width=".9"/>
+    <path d="M39 89 Q39 85 43 85 L77 85 Q81 85 81 89 L81 111 Q81 115 77 115 L43 115 Q39 115 39 111Z" fill="none" stroke="#fff2b8" stroke-width=".6" opacity=".8"/>
+    ${pave}
+    <ellipse cx="60" cy="100" rx="17" ry="12.6" fill="url(#${u}enm)" stroke="url(#${u}g)" stroke-width="1.4"/>
+    <text x="60" y="95" text-anchor="middle" font-family="Anton, Impact, sans-serif" font-size="4.6" letter-spacing="1" fill="#f2cd63">JRMN</text>
+    <path d="M60 96.6 C64.8 101 67.2 103 65.2 105.8 C63.7 107.9 61.5 106.9 60.8 105.8 Q61.3 109 62.8 110.2 L57.2 110.2 Q58.7 109 59.2 105.8 C58.5 106.9 56.3 107.9 54.8 105.8 C52.8 103 55.2 101 60 96.6Z" fill="url(#${u}g)"/>
+    <ellipse cx="48" cy="86.5" rx="7" ry="1.4" fill="#fff" opacity=".5"/>
+    <path d="M97 48 l1.4 3.6 3.6 1.4 -3.6 1.4 -1.4 3.6 -1.4 -3.6 -3.6 -1.4 3.6 -1.4Z M21 66 l1 2.6 2.6 1 -2.6 1 -1 2.6 -1 -2.6 -2.6 -1 2.6 -1Z M80 112 l.8 2 2 .8 -2 .8 -.8 2 -.8 -2 -2 -.8 2 -.8Z" fill="#fff" opacity=".9"/>`;
+  } else if (sp === "nba") {
     // ball over a net, on a tall tapered vase
     const net = [0, 1, 2, 3, 4, 5, 6].map(k => { const x0 = 44 + k * 5.33, x1 = 50 + k * 3.33; return `<path d="M${x0} 46 L${x1} 70" stroke="#8a6214" stroke-width=".8"/><path d="M${x0 + 5.33} 46 L${x1} 70" stroke="#8a6214" stroke-width=".8"/>`; }).join("");
     body = base(26, "g") + `
@@ -1557,7 +1627,7 @@ function realTrophy(sp, size = 150) {
     <path d="M57 99 L63 99 L62 104 L58 104Z" fill="url(#${u}g)"/>
     ${front}`;
   }
-  return `<svg class="rtrophy" width="${size}" height="${size * 160 / 120}" viewBox="0 0 120 160" role="img" aria-label="${esc(SPORT[sp].label)} championship trophy">${defs}${body}</svg>`;
+  return `<svg class="rtrophy" width="${size}" height="${size * 160 / 120}" viewBox="0 0 120 160" role="img" aria-label="${sp === "poker" ? "Poker championship bracelet" : esc(SPORT[sp].label) + " championship trophy"}">${defs}${body}</svg>`;
 }
 function trophyShelf(list, empty = "No hardware yet. The shelf is waiting.") {
   if (!list.length) return `<div class="shelf empty"><span class="dim">${empty}</span></div>`;
