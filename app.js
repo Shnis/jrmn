@@ -1881,10 +1881,17 @@ function pokerAwards(head) {
 const GAMES = [
   {title: "JRMN Fighting Championship", sub: "3D cage fighting · career mode", url: "https://claude.ai/artifact/QkJgAKHPr7WkkRknE9ZWSJ", art: "fight", by: "Chris McQuaide"},
   {title: "GTJ", sub: "Open-world city action", url: "https://claude.ai/artifact/4GLez2dN5G2ybV9V18uJL9", art: "city", by: "Davis Holland"},
-  {title: "JRMN Kart", sub: "Kart racing", url: "https://claude.ai/artifact/MSdF7C5Fs96F2yMvKXXPs6", art: "kart", by: "Aaron Hubler"},
+  {title: "JRMN Kart", sub: "Kart racing", url: "https://claude.ai/artifact/MSdF7C5Fs96F2yMvKXXPs6", art: "kart", img: "img/kart-cover.webp", rating: "E", by: "Aaron Hubler"},
   {title: "Roid Bros", sub: "Gym brawler", url: "https://claude.ai/artifact/G4SkEGR2GXpMVq9xZr33ha", art: "gym", by: "Davis Holland"},
   {title: "JRMN Monkeys", sub: "Opens in Google Drive", url: "https://drive.google.com/file/d/1X0maUWFqol73-UASCtW18c69vl2iw8Pv/view?usp=sharing", art: "monkey", by: "Nathan Carriuolo"},
 ];
+// a box-art age rating in the bottom corner, like a real game case (our own mark, not a real ratings board's)
+function ratingBox(r, x, y) {
+  const word = {E: "EVERYONE", T: "TEEN", M: "MATURE 17+"}[r] || r;
+  return `<g transform="translate(${x} ${y})"><rect width="50" height="74" rx="3" fill="#000"/><rect x="3" y="3" width="44" height="54" rx="1.5" fill="#fff"/>
+    <text x="25" y="49" text-anchor="middle" font-family="Archivo Black,Arial Black,sans-serif" font-size="50" fill="#000">${esc(r)}</text>
+    <text x="25" y="67.5" text-anchor="middle" font-family="Archivo Black,Arial Black,sans-serif" font-size="${word.length > 8 ? 6.4 : 7.6}" letter-spacing=".3" fill="#fff">${esc(word)}</text></g>`;
+}
 function cover(g, i) {
   const id = "g" + i;
   // shared pieces: a box-art frame with a spine band, publisher mark, title logo with outline and drop shadow, tagline
@@ -1983,10 +1990,11 @@ function cover(g, i) {
       </g>`},
   }[g.art];
   return `<svg viewBox="0 0 400 533" role="img" aria-label="${esc(g.title)} cover"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.sky[0]}"/><stop offset="1" stop-color="${C.sky[1]}"/></linearGradient><linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="${C.t1}"/><stop offset="1" stop-color="${C.t2}"/></linearGradient></defs>
-   <rect width="400" height="533" fill="url(#${id})"/>${C.art}
-   ${title(C.lines, C.ty, C.ts, C.t1, C.ink)}
+   ${g.img ? `<image href="${esc(g.img)}" x="0" y="30" width="400" height="533" preserveAspectRatio="xMidYMin slice"/>` : `<rect width="400" height="533" fill="url(#${id})"/>${C.art}
+   ${title(C.lines, C.ty, C.ts, C.t1, C.ink)}`}
+   ${g.rating ? ratingBox(g.rating, 12, 404) : ""}
    <rect x="0" y="0" width="400" height="30" fill="#5b2bd6"/><text x="14" y="21" font-family="DM Sans" font-weight="800" font-size="14" fill="#fff">JRMN GAMES</text><text x="386" y="21" text-anchor="end" font-family="Anton" font-size="15" fill="#d9ccff">No. ${String(i + 1).padStart(2, "0")}</text>
-   <rect x="0" y="499" width="400" height="34" fill="#000" opacity=".55"/><text x="14" y="522" font-family="DM Sans" font-weight="700" font-size="15" fill="#fff">${esc(C.tag)}</text>${g.by ? `<text x="200" y="490" text-anchor="middle" font-family="DM Sans" font-weight="800" font-size="12" letter-spacing="2" fill="#fff" opacity=".9" stroke="#000" stroke-opacity=".35" stroke-width="3" paint-order="stroke">A ${esc(g.by.toUpperCase())} GAME</text>` : ""}
+   <rect x="0" y="499" width="400" height="34" fill="#000" opacity=".55"/><text x="14" y="522" font-family="DM Sans" font-weight="700" font-size="15" fill="#fff">${esc(C.tag)}</text>${g.by ? `<text x="200" y="490" text-anchor="middle" font-family="DM Sans" font-weight="800" font-size="12" letter-spacing="2" fill="#fff" opacity=".9" stroke="#000" stroke-opacity=".35" stroke-width="3" paint-order="stroke">${/^[AEIOU]/i.test(g.by) ? "AN" : "A"} ${esc(g.by.toUpperCase())} GAME</text>` : ""}
    <g transform="translate(352 516)"><rect x="-30" y="-14" width="60" height="22" rx="4" fill="#fff"/><text x="0" y="3" text-anchor="middle" font-family="Archivo Black" font-size="12" fill="#2a1068">JRMN</text></g></svg>`;
 }
 
