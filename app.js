@@ -341,7 +341,7 @@ function tickerRun() {
       const wp = Math.max(W[t].p, W[t].o), lp = Math.min(W[t].p, W[t].o);
       add(`${lab} · WK ${wk} FINAL`, `${tname(sp, w)} <em>${f1(wp)}</em> · ${tname(sp, l)} <em>${f1(lp)}</em>`);
     }
-    if (D.live && D.live.games.length) for (const [a, ap, b, bp] of D.live.games) add(`${lab} · WK ${D.live.week} SO FAR`, `${tname(sp, a)} <em>${f1(ap)}</em> · ${tname(sp, b)} <em>${f1(bp)}</em>`, true);
+    if (D.live && D.live.games.length) for (const [a, ap, b, bp] of D.live.games) add(`${lab} · WK ${D.live.week} ${D.live.locked ? "LOCKED SO FAR" : "SO FAR"}`, `${tname(sp, a)} <em>${f1(ap)}</em> · ${tname(sp, b)} <em>${f1(bp)}</em>`, true);
     D.tables[sz].slice(0, 3).forEach((r, i) => add(`${lab} · ${["1ST", "2ND", "3RD"][i]}`, `${tname(sp, r.t)} <em>${rec(r.w, r.l, r.tie)}</em> · ${f1(r.avg)} a week`));
     for (const [t, st] of Object.entries(D.streaks)) if (st.cur[1] >= 3) add(`${lab} · ${st.cur[0] === "W" ? "ON FIRE" : "ICE COLD"}`, `${tname(sp, t)} have ${st.cur[0] === "W" ? "won" : "lost"} <em>${st.cur[1]}</em> straight`, st.cur[0] === "W");
     const top = Object.values(D.players).filter(p => p.team && p.l[sz] && p.l[sz].gp >= (D.min_games?.[sz] || 3)).sort((a, b) => b.l[sz].avg - a.l[sz].avg)[0];
@@ -910,7 +910,7 @@ function tradeVerdict(sp, t) {
   else if (t.reversed) bottom = "Reversed by the commissioner, so it doesn't count for either side.";
   else if (verdict === "Partial record") bottom = A && A.star ? `Of what's left, ${ppg(A)} is the best piece.` : "Not enough left on record to judge.";
   else bottom = `${days} days in, call it even game for game.`;
-  return {verdict, tone, call, notes, bottom, days, sides: ranked, dyn: DYN(sp), grades: Object.fromEntries(sides.map(s => [s.tm, gradeOf(s)]))};
+  return {verdict, tone, call, notes, bottom, days, sides: ranked, dyn: DYN(sp), win: tone === "win" && A ? A.tm : "=", grades: Object.fromEntries(sides.map(s => [s.tm, gradeOf(s)]))};
 }
 function dynastyRead(sp, v) {
   const rows = v.sides.map(x => {
@@ -935,14 +935,18 @@ function dynastyRead(sp, v) {
 }
 function verdictBlock(sp, t) {
   const v = tradeVerdict(sp, t);
-  const tk = (DB.takes || {})[`${sp}:${t.id}`];
+  let tk = (DB.takes || {})[`${sp}:${t.id}`];
+  // a hand-written take names the side it was written for (w); if the nightly numbers have since flipped the
+  // verdict, show the automatic summary until the take is rewritten, never a take arguing the other way
+  const stale = tk && !tk.v && tk.w !== undefined && tk.w !== v.win;
+  if (stale) tk = null;
   const ids = Object.keys(t.sides);
   const verdict = tk && tk.v || v.verdict;
   const grades = tk && tk.g ? Object.fromEntries(ids.map((tm, k) => [tm, tk.g[k]])) : v.grades;
   const tone = tk && tk.v ? "win" : v.tone;
   const line = n => [...n.s.pieces.map(x => `<span class="vd-p"><b>${esc(x.i.n)}</b>${x.basis === "none" ? " no games" : ` ${f1(x.avg)}/g`}<i>${x.basis === "none" ? "" : `${x.avg - x.repl >= 0 ? "+" : "−"}${f1(Math.abs(x.avg - x.repl))} vs ${esc(x.i.pos || "")} norm`}${x.basis === "healthy" ? " · when healthy" : x.basis === "blend" ? ` · ${x.i.gp} gp, blended` : x.i.gp ? ` · ${x.i.gp} gp` : ""}${v.dyn && x.age != null ? ` · age ${Math.floor(x.age)}${x.avg ? ` · 5-yr ${x.f5 >= 1.03 ? "▲" : x.f5 <= .97 ? "▼" : "▬"}${x.f5 >= 1.03 || x.f5 <= .97 ? Math.round(Math.abs(x.f5 - 1) * 100) + "%" : " steady"}` : ""}` : ""}</i></span>`), ...n.s.open.map(i => `<span class="vd-p"><b>${esc(i.season)} ${ord(i.round)}</b> <i>pick to come</i></span>`), ...(n.s.faab ? [`<span class="vd-p"><b>$${n.s.faab}</b> <i>FAAB</i></span>`] : [])].join("");
   return `<details class="verdict ${tone}"><summary><span class="vd-k">Trade overview</span><span class="vd-v">${esc(verdict)}</span><span class="vd-g">${Object.entries(grades).map(([tm, g]) => `<span class="vd-gr" data-tip="${esc(team(sp, tm).name)}">${logo(sp, tm)}<b>${g}</b></span>`).join("")}</span></summary>
-   <div class="vd-body"><p class="vd-call"><b>The JRMN desk:</b> ${esc(tk ? tk.t : v.call)}</p>
+   <div class="vd-body"><p class="vd-call"><b>The JRMN desk:</b> ${tk ? esc(tk.t) : esc(v.call) + " " + v.bottom}</p>
    ${v.dyn && !t.reversed ? dynastyRead(sp, v) : ""}
    ${v.notes.map(n => `<div class="vd-n">${logo(sp, n.s.tm)}<div><b>${esc(n.s.name)}</b><div class="vd-ps">${line(n) || '<span class="dim small">Nothing on record</span>'}</div></div></div>`).join("")}
    <p class="small dim">${v.dyn ? "How this is judged: from today's view of a dynasty league. Each side gets credit for what it has already banked (starter points above a typical starter at the position, wins those points swung, and title runs the players started in), plus what it still holds. Players still on the roster are valued on their per-game level while healthy, carried over the next five years on an age curve for their position, so young players still climbing gain value and veterans past their peak lose it. Injuries are weighed by how serious they are, not by the tag: a day-to-day or a short absence barely moves the grade, while an injury expected to wipe out the rest of the season costs this season's value, and the worst ones (an Achilles, or a knee that has kept him out for weeks) also cost some of next season and a little after. With no return dates from Sleeper, the length is estimated from the body part and how long he has already been out. A player traded on is worth whatever he was flipped for, a player cut is worth nothing more, and unused picks are valued by round. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Where each team stood when it made the deal (contending, on the bubble or rebuilding) is shown for context." : "How this is judged: points per game while healthy (games missed to injury don't count against anyone), compared with a typical rostered player at the same position. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Short samples since the trade are blended with the player's full season, and unused picks are valued by round."}</p></div></details>`;
