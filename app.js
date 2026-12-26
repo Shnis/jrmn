@@ -1879,7 +1879,7 @@ function pokerAwards(head) {
 
 // ===================== GAMES =====================
 const GAMES = [
-  {title: "JRMN Fighting Championship", sub: "3D cage fighting · career mode", url: "https://claude.ai/artifact/QkJgAKHPr7WkkRknE9ZWSJ", art: "fight", by: "Chris McQuaide"},
+  {title: "JRMN Fighting Championship", sub: "3D cage fighting · career mode", url: "https://claude.ai/artifact/QkJgAKHPr7WkkRknE9ZWSJ", art: "fight", img: "img/fight-cover.webp", rating: "T", by: "Chris McQuaide"},
   {title: "GTJ", sub: "Open-world city action", url: "https://claude.ai/artifact/4GLez2dN5G2ybV9V18uJL9", art: "city", by: "Davis Holland"},
   {title: "JRMN Kart", sub: "Kart racing", url: "https://claude.ai/artifact/MSdF7C5Fs96F2yMvKXXPs6", art: "kart", img: "img/kart-cover.webp", rating: "E", by: "Aaron Hubler"},
   {title: "Roid Bros", sub: "Gym brawler", url: "https://claude.ai/artifact/G4SkEGR2GXpMVq9xZr33ha", art: "gym", by: "Davis Holland"},
