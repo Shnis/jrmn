@@ -1887,7 +1887,7 @@ const GAMES = [
   {title: "GTJ", sub: "Open-world city action", url: "https://claude.ai/artifact/4GLez2dN5G2ybV9V18uJL9", art: "city", by: "Davis Holland"},
   {title: "JRMN Kart", sub: "Kart racing", url: "https://claude.ai/artifact/MSdF7C5Fs96F2yMvKXXPs6", art: "kart", img: "img/kart-cover.webp", rating: "E", by: "Aaron Hubler"},
   {title: "Roid Bros", sub: "Gym brawler", url: "https://claude.ai/artifact/G4SkEGR2GXpMVq9xZr33ha", art: "gym", by: "Davis Holland"},
-  {title: "JRMN Monkeys", sub: "Opens in Google Drive", url: "https://drive.google.com/file/d/1X0maUWFqol73-UASCtW18c69vl2iw8Pv/view?usp=sharing", art: "monkey", by: "Nathan Carriuolo"},
+  {title: "JRMN Monkeys", sub: "Opens on itch.io", url: "https://superior-iron-man.itch.io/jrmn-monkeys?secret=3nkJlmxFb2KKcCwHHQwrPt0bZSY", art: "monkey", by: "Nathan Carriuolo"},
 ];
 // a box-art age rating in the bottom corner, like a real game case (our own mark, not a real ratings board's)
 function ratingBox(r, x, y) {
