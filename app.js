@@ -1885,7 +1885,7 @@ function pokerAwards(head) {
 const GAMES = [
   {title: "JRMN Fighting Championship", sub: "3D cage fighting · career mode", url: "https://claude.ai/artifact/QkJgAKHPr7WkkRknE9ZWSJ", art: "fight", img: "img/fight-cover.webp", rating: "T", by: "Chris McQuaide"},
   {title: "JRMN Kart", sub: "Kart racing", url: "https://claude.ai/artifact/MSdF7C5Fs96F2yMvKXXPs6", art: "kart", img: "img/kart-cover.webp", rating: "E", by: "Aaron Hubler"},
-  {title: "JRMN Monkeys", sub: "Opens on itch.io", url: "https://superior-iron-man.itch.io/jrmn-monkeys?secret=3nkJlmxFb2KKcCwHHQwrPt0bZSY", art: "monkey", by: "Nathan Carriuolo"},
+  {title: "JRMN Monkeys", sub: "Opens on itch.io", url: "https://superior-iron-man.itch.io/jrmn-monkeys?secret=3nkJlmxFb2KKcCwHHQwrPt0bZSY", art: "monkey", img: "img/monkey-cover.webp", full: true, rating: "T", by: "Nathan Carriuolo"},
   {title: "GTJ", sub: "Open-world city action", url: "https://claude.ai/artifact/4GLez2dN5G2ybV9V18uJL9", art: "city", by: "Davis Holland"},
   {title: "Roid Bros", sub: "Gym brawler", url: "https://claude.ai/artifact/G4SkEGR2GXpMVq9xZr33ha", art: "gym", by: "Davis Holland"},
   {title: "TBD", sub: "Next game in the works", art: "tbd", tbd: true},
@@ -1998,13 +1998,15 @@ function cover(g, i) {
       <text x="200" y="270" text-anchor="middle" font-family="Archivo Black,Arial Black,sans-serif" font-size="220" fill="#c7b3ff" opacity=".85">?</text>
       <text x="200" y="455" text-anchor="middle" font-family="Anton" font-size="26" letter-spacing="6" fill="#d9ccff" opacity=".8">TBD</text>`},
   }[g.art];
+  // full-bleed cover art carries its own title and tagline, so it skips the bottom bar, credit and badge
+  const foot = `<rect x="0" y="499" width="400" height="34" fill="#000" opacity=".55"/><text x="14" y="522" font-family="DM Sans" font-weight="700" font-size="15" fill="#fff">${esc(C.tag)}</text>${g.by ? `<text x="200" y="490" text-anchor="middle" font-family="DM Sans" font-weight="800" font-size="12" letter-spacing="2" fill="#fff" opacity=".9" stroke="#000" stroke-opacity=".35" stroke-width="3" paint-order="stroke">${/^[AEIOU]/i.test(g.by) ? "AN" : "A"} ${esc(g.by.toUpperCase())} GAME</text>` : ""}<g transform="translate(352 516)"><rect x="-30" y="-14" width="60" height="22" rx="4" fill="#fff"/><text x="0" y="3" text-anchor="middle" font-family="Archivo Black" font-size="12" fill="#2a1068">JRMN</text></g>`;
   return `<svg viewBox="0 0 400 533" role="img" aria-label="${esc(g.title)} cover"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.sky[0]}"/><stop offset="1" stop-color="${C.sky[1]}"/></linearGradient><linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="${C.t1}"/><stop offset="1" stop-color="${C.t2}"/></linearGradient></defs>
-   ${g.img ? `<image href="${esc(g.img)}" x="0" y="30" width="400" height="533" preserveAspectRatio="xMidYMin slice"/>` : `<rect width="400" height="533" fill="url(#${id})"/>${C.art}
+   ${g.img ? `<image href="${esc(g.img)}" x="0" y="30" width="400" height="${g.full ? 503 : 533}" preserveAspectRatio="xMidYMin slice"/>` : `<rect width="400" height="533" fill="url(#${id})"/>${C.art}
    ${title(C.lines, C.ty, C.ts, C.t1, C.ink)}`}
    ${g.rating ? ratingBox(g.rating, 12, 404) : ""}
    <rect x="0" y="0" width="400" height="30" fill="#5b2bd6"/><text x="14" y="21" font-family="DM Sans" font-weight="800" font-size="14" fill="#fff">JRMN GAMES</text><text x="386" y="21" text-anchor="end" font-family="Anton" font-size="15" fill="#d9ccff">No. ${String(i + 1).padStart(2, "0")}</text>
-   <rect x="0" y="499" width="400" height="34" fill="#000" opacity=".55"/><text x="14" y="522" font-family="DM Sans" font-weight="700" font-size="15" fill="#fff">${esc(C.tag)}</text>${g.by ? `<text x="200" y="490" text-anchor="middle" font-family="DM Sans" font-weight="800" font-size="12" letter-spacing="2" fill="#fff" opacity=".9" stroke="#000" stroke-opacity=".35" stroke-width="3" paint-order="stroke">${/^[AEIOU]/i.test(g.by) ? "AN" : "A"} ${esc(g.by.toUpperCase())} GAME</text>` : ""}
-   <g transform="translate(352 516)"><rect x="-30" y="-14" width="60" height="22" rx="4" fill="#fff"/><text x="0" y="3" text-anchor="middle" font-family="Archivo Black" font-size="12" fill="#2a1068">JRMN</text></g></svg>`;
+   ${g.full ? "" : foot}
+</svg>`;
 }
 
 function games() {
