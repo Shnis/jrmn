@@ -1884,10 +1884,11 @@ function pokerAwards(head) {
 // ===================== GAMES =====================
 const GAMES = [
   {title: "JRMN Fighting Championship", sub: "3D cage fighting · career mode", url: "https://claude.ai/artifact/QkJgAKHPr7WkkRknE9ZWSJ", art: "fight", img: "img/fight-cover.webp", rating: "T", by: "Chris McQuaide"},
-  {title: "GTJ", sub: "Open-world city action", url: "https://claude.ai/artifact/4GLez2dN5G2ybV9V18uJL9", art: "city", by: "Davis Holland"},
   {title: "JRMN Kart", sub: "Kart racing", url: "https://claude.ai/artifact/MSdF7C5Fs96F2yMvKXXPs6", art: "kart", img: "img/kart-cover.webp", rating: "E", by: "Aaron Hubler"},
-  {title: "Roid Bros", sub: "Gym brawler", url: "https://claude.ai/artifact/G4SkEGR2GXpMVq9xZr33ha", art: "gym", by: "Davis Holland"},
   {title: "JRMN Monkeys", sub: "Opens on itch.io", url: "https://superior-iron-man.itch.io/jrmn-monkeys?secret=3nkJlmxFb2KKcCwHHQwrPt0bZSY", art: "monkey", by: "Nathan Carriuolo"},
+  {title: "GTJ", sub: "Open-world city action", url: "https://claude.ai/artifact/4GLez2dN5G2ybV9V18uJL9", art: "city", by: "Davis Holland"},
+  {title: "Roid Bros", sub: "Gym brawler", url: "https://claude.ai/artifact/G4SkEGR2GXpMVq9xZr33ha", art: "gym", by: "Davis Holland"},
+  {title: "TBD", sub: "Next game in the works", art: "tbd", tbd: true},
 ];
 // a box-art age rating in the bottom corner, like a real game case (our own mark, not a real ratings board's)
 function ratingBox(r, x, y) {
@@ -1992,6 +1993,10 @@ function cover(g, i) {
         <path d="M-150 -40 Q-100 -70 -70 -30" stroke="#8b5a2b" stroke-width="16" fill="none" stroke-linecap="round"/>
         <path d="M-176 -64 Q-150 -110 -112 -96 Q-140 -86 -150 -50 Q-160 -40 -176 -64Z" fill="#ffd23f" stroke="#c99a12" stroke-width="3"/>
       </g>`},
+    tbd: {sky: ["#1a0f33", "#3b1f7a"], t1: "#ffffff", t2: "#c7b3ff", ink: "#120a24", lines: ["COMING", "SOON"], ty: 400, ts: 54, tag: "Next game in the works.", art: `
+      <rect x="40" y="70" width="320" height="250" rx="18" fill="none" stroke="#c7b3ff" stroke-opacity=".35" stroke-width="4" stroke-dasharray="14 12"/>
+      <text x="200" y="270" text-anchor="middle" font-family="Archivo Black,Arial Black,sans-serif" font-size="220" fill="#c7b3ff" opacity=".85">?</text>
+      <text x="200" y="455" text-anchor="middle" font-family="Anton" font-size="26" letter-spacing="6" fill="#d9ccff" opacity=".8">TBD</text>`},
   }[g.art];
   return `<svg viewBox="0 0 400 533" role="img" aria-label="${esc(g.title)} cover"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.sky[0]}"/><stop offset="1" stop-color="${C.sky[1]}"/></linearGradient><linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="${C.t1}"/><stop offset="1" stop-color="${C.t2}"/></linearGradient></defs>
    ${g.img ? `<image href="${esc(g.img)}" x="0" y="30" width="400" height="533" preserveAspectRatio="xMidYMin slice"/>` : `<rect width="400" height="533" fill="url(#${id})"/>${C.art}
@@ -2004,7 +2009,7 @@ function cover(g, i) {
 
 function games() {
   return `<section class="hero band"><div class="wrap"><p class="kick">Made by the group</p><h1>Games</h1><p style="color:var(--chalk);max-width:60ch">The JRMN shelf. Pick a cover to play; games open in a new tab.</p></div></section>
-  <section class="band"><div class="wrap"><div class="games">${GAMES.map((g, i) => `<div class="game"><a href="${esc(g.url)}" target="_blank" rel="noopener" style="display:grid;gap:6px;color:inherit;text-decoration:none">${cover(g, i)}<b>${esc(g.title)}</b><span class="dim small">${esc(g.sub)}</span></a>${g.by ? `<a class="small maker" href="#owner-${ownerIdx(g.by)}">Made by <b>${esc(g.by)}</b></a>` : ""}</div>`).join("")}</div>
+  <section class="band"><div class="wrap"><div class="games">${GAMES.map((g, i) => `<div class="game${g.tbd ? " tbd" : ""}">${g.tbd ? `<div style="display:grid;gap:6px;align-content:start">${cover(g, i)}<b>${esc(g.title)}</b><span class="dim small">${esc(g.sub)}</span></div>` : `<a href="${esc(g.url)}" target="_blank" rel="noopener" style="display:grid;gap:6px;color:inherit;text-decoration:none">${cover(g, i)}<b>${esc(g.title)}</b><span class="dim small">${esc(g.sub)}</span></a>`}${g.by ? `<a class="small maker" href="#owner-${ownerIdx(g.by)}">Made by <b>${esc(g.by)}</b></a>` : ""}</div>`).join("")}</div>
   <p class="note">Some games live in other people's Claude accounts and may ask you to sign in.</p></div></section>`;
 }
 

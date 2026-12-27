@@ -167,7 +167,10 @@ a.tm:hover span{text-decoration:underline}
 .owner .lg2{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
 .owner .lg2 b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* games */
-.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:22px}
+.games{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+@media(max-width:760px){.games{grid-template-columns:repeat(2,1fr);gap:14px}}
+.game.tbd svg{opacity:.85}
+.game.tbd:hover svg{transform:none}
 .game{text-decoration:none;display:grid;gap:10px}
 .game svg{width:100%;aspect-ratio:3/4;border-radius:10px;display:block;box-shadow:0 10px 30px rgba(20,10,40,.35);transition:transform .2s}
 .game:hover svg{transform:translateY(-4px) rotate(-.6deg)}
@@ -466,6 +469,6 @@ nav.main.ef-l.ef-r,.sub nav.ef-l.ef-r,.seg.ef-l.ef-r,.scroll.ef-l.ef-r{-webkit-m
  <p id="gen"></p>
 </div></footer>
 <div id="tip" role="status" aria-live="polite"></div>
-<script src="app.js?v=20261227-1"></script>
+<script src="app.js?v=20261227-2"></script>
 </body>
 </html>
