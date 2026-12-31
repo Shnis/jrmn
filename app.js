@@ -22,17 +22,18 @@ function showTip(html, x, y) {
   tip.style.left = Math.max(8, l) + "px"; tip.style.top = Math.max(8, t) + "px";
 }
 const hideTip = () => tip.classList.remove("on");
+const tipOk = (el, e) => el && !(el.dataset.pick && e.pointerType === "touch");   // tapping a traded pick opens its trade instead
 document.addEventListener("pointerover", e => {
   const el = e.target.closest("[data-tip]");
-  if (el) showTip(el.dataset.tip, e.clientX, e.clientY);
+  if (tipOk(el, e)) showTip(el.dataset.tip, e.clientX, e.clientY);
 });
 document.addEventListener("pointermove", e => {
   const el = e.target.closest("[data-tip]");
-  if (el) showTip(el.dataset.tip, e.clientX, e.clientY); else if (!e.target.closest("svg.chart")) hideTip();
+  if (tipOk(el, e)) showTip(el.dataset.tip, e.clientX, e.clientY); else if (!e.target.closest("svg.chart")) hideTip();
 });
 document.addEventListener("focusin", e => {
   const el = e.target.closest("[data-tip]");
-  if (el) { const r = el.getBoundingClientRect(); showTip(el.dataset.tip, r.right, r.top); }
+  if (el && !el.dataset.pick) { const r = el.getBoundingClientRect(); showTip(el.dataset.tip, r.right, r.top); }
 });
 document.addEventListener("focusout", hideTip);
 document.addEventListener("pointerdown", e => { if (!e.target.closest("[data-tip]") && !e.target.closest("svg.chart")) hideTip(); });
@@ -1188,7 +1189,7 @@ function projDraft(sp, seg = "") {
   const fp = D.future_picks[nxt] || {}, rounds = D.draft_rounds || 3, n = order.length;
   const cells = Array.from({length: rounds}, (_, r) => `<div class="h num" style="font-size:18px">${r + 1}</div>` + order.map((o, i) => {
     const own = (fp[r + 1] || {})[o.t] || o.t, traded = own !== o.t;
-    return `<div class="c${traded ? " tp" : ""}" tabindex="0" style="background:var(--bg2);padding:6px 4px;text-align:center;line-height:1.15" data-tip="<b>Pick ${r + 1}.${String(i + 1).padStart(2, "0")}</b>${esc(team(sp, own).name)}${traded ? "<br>Originally " + esc(team(sp, o.t).name) + "&#39;s pick" : ""}">${traded ? `<span class="tp-from">${logo(sp, o.t)}</span>` : ""}${logo(sp, own)}<br><span class="small num">${r + 1}.${String(i + 1).padStart(2, "0")}</span></div>`;
+    return `<div class="c${traded ? " tp" : ""}" tabindex="0"${traded ? pickAttr(nxt, r + 1, o.t, `Projected pick ${r + 1}.${String(i + 1).padStart(2, "0")}`) : ""} style="background:var(--bg2);padding:6px 4px;text-align:center;line-height:1.15" data-tip="<b>Pick ${r + 1}.${String(i + 1).padStart(2, "0")}</b>${esc(team(sp, own).name)}${traded ? "<br>Originally " + esc(team(sp, o.t).name) + "&#39;s. Click for the full trade." : ""}">${traded ? `<span class="tp-from">${logo(sp, o.t)}</span>` : ""}${logo(sp, own)}<br><span class="small num">${r + 1}.${String(i + 1).padStart(2, "0")}</span></div>`;
   }).join("")).join("");
   const s = L(sp).status || "";
   return `<section class="band"><div class="wrap">
@@ -1198,7 +1199,7 @@ function projDraft(sp, seg = "") {
     <div class="h">Rd</div>${order.map(o => `<div class="h" style="justify-content:center;flex-direction:column;gap:2px;font-size:11px" title="${esc(team(sp, o.t).name)}">${rec(o.w, o.l, o.tie)}</div>`).join("")}
     ${cells}
    </div></div>
-   ${Object.values(fp).some(x => Object.keys(x).length) ? `<p class="small dim" style="margin-top:6px"><span class="tp-key"></span> Traded pick: the big logo is the team that owns it now, the small one is the team it originally belonged to.</p>` : ""}
+   ${Object.values(fp).some(x => Object.keys(x).length) ? `<p class="small dim" style="margin-top:6px"><span class="tp-key"></span> Traded pick: the big logo is the team that owns it now, the small one is the team it originally belonged to. Tap one to see the full trade.</p>` : ""}
   </div></section>`;
 }
 function lgDraft(sp, head) {
@@ -1235,13 +1236,13 @@ function lgDraft(sp, head) {
       const v = val(p), x = v.avg / hi, judged = v.gp >= ming;
       const pl = player(sp, p.pid);
       const traded = p.orig && p.orig !== p.t;
-      const path = traded ? `<br><br><b>Traded pick</b>Originally ${esc(team(sp, p.orig).name)}'s pick${(p.via || []).map(v => `<br>${esc(v.day)}: ${esc(Array.isArray(v.from) ? v.from.map(f => team(sp, f).name).join(" / ") : team(sp, v.from).name)} → ${esc(team(sp, v.to).name)}`).join("")}<br>Used by ${esc(team(sp, p.t).name)}` : "";
-      return `<div class="c${traded ? " tp" : ""}" tabindex="0" style="background:${judged ? ramp(x) : "var(--bg2)"};color:${judged ? cellInk(x) : "var(--dim)"};padding:4px 6px;line-height:1.2;text-align:center;font-weight:600" data-tip="${esc(path ? "" : "")}<b>#${p.no} ${esc(p.n)}</b>${esc(p.pos)} · drafted by ${esc(team(sp, p.t).name)}${p.now && p.now !== p.t ? "<br>→ now " + esc(team(sp, p.now).name) : !p.now ? "<br>→ now a free agent" : ""}<br>${judged ? f1(v.avg) + " per game over " + v.gp + " games" : v.gp ? "Too soon to judge (" + v.gp + " games)" : "No games yet"}${pl.inj ? "<br>" + esc(pl.inj) : ""}${esc(path)}">${traded ? `<span class="tp-from" title="">${logo(sp, p.orig)}</span>` : ""}${esc(lastName(p.n))}<br><span style="font-size:13px;opacity:.8">${judged ? f1(v.avg) : "–"}</span>${traded ? `<span class="tp-by">${esc(initials(team(sp, p.t).name))}</span>` : ""}</div>`;
+      const path = traded ? `<br><br><b>Traded pick</b>Originally ${esc(team(sp, p.orig).name)}'s. Click for the full trade.` : "";
+      return `<div class="c${traded ? " tp" : ""}" tabindex="0"${traded ? pickAttr(y, p.r, p.orig, `Pick ${p.no}, ${p.n}`) : ""} style="background:${judged ? ramp(x) : "var(--bg2)"};color:${judged ? cellInk(x) : "var(--dim)"};padding:4px 6px;line-height:1.2;text-align:center;font-weight:600" data-tip="${esc(path ? "" : "")}<b>#${p.no} ${esc(p.n)}</b>${esc(p.pos)} · drafted by ${esc(team(sp, p.t).name)}${p.now && p.now !== p.t ? "<br>→ now " + esc(team(sp, p.now).name) : !p.now ? "<br>→ now a free agent" : ""}<br>${judged ? f1(v.avg) + " per game over " + v.gp + " games" : v.gp ? "Too soon to judge (" + v.gp + " games)" : "No games yet"}${pl.inj ? "<br>" + esc(pl.inj) : ""}${esc(path)}">${traded ? `<span class="tp-from" title="">${logo(sp, p.orig)}</span>` : ""}${esc(lastName(p.n))}<br><span style="font-size:13px;opacity:.8">${judged ? f1(v.avg) : "–"}</span>${traded ? `<span class="tp-by">${esc(initials(team(sp, p.t).name))}</span>` : ""}</div>`;
     }).join("")).join("")}
    </div></div>${rampLegend("Fewer points per game", "More")}
-   ${d.picks.some(p => p.orig && p.orig !== p.t) ? `<p class="small dim" style="margin-top:6px"><span class="tp-key"></span> Traded pick: the small logo is the team whose pick it originally was, the corner tag is the team that used it. Hover or tap for every trade it went through.</p>` : ""}
+   ${d.picks.some(p => p.orig && p.orig !== p.t) ? `<p class="small dim" style="margin-top:6px"><span class="tp-key"></span> Traded pick: the small logo is the team whose pick it originally was, the corner tag is the team that used it. Tap one to see the full trade.</p>` : ""}
   </div></section>
-  ${tradedPicks(sp, d)}
+  ${tradedPicks(sp, d, y)}
   <section class="band alt"><div class="wrap">
    <div class="sec-h"><h2>Report cards</h2><p>Every team's ${esc(y)} ${esc(d.kind.toLowerCase())}, graded on what its picks have produced since.</p></div>
    ${draftCards(sp, d, ming, val)}
@@ -1386,18 +1387,42 @@ function lgShame(sp, head) {
   </div></section>`;
 }
 
-function tradedPicks(sp, d) {
+function tradedPicks(sp, d, yr) {
   const tp = d.picks.filter(p => p.orig && p.orig !== p.t);
   if (!tp.length) return "";
   const chip = t => `<span class="tpc">${logo(sp, t)}<span>${tname(sp, t)}</span></span>`;
   return `<section class="band"><div class="wrap">
-   <div class="sec-h"><h2>Traded picks</h2><p>${tp.length} of ${d.picks.length} picks changed hands before they were used. Each row runs from the original owner, through every trade, to the team that made the pick.</p></div>
+   <div class="sec-h"><h2>Traded picks</h2><p>${tp.length} of ${d.picks.length} picks changed hands before they were used. Each row runs from the original owner, through every trade, to the team that made the pick. Tap a step to see the full trade.</p></div>
    <div class="scroll"><table><thead><tr><th>Pick</th><th>Player</th><th>Original owner</th><th>Path</th><th>Used by</th></tr></thead><tbody>
    ${tp.map(p => `<tr><td class="num" style="font-size:18px">${p.r}.${String(p.slot).padStart(2, "0")}<div class="dim small">#${p.no}</div></td><td><b>${plink(sp, p.pid, p.n)}</b><div class="dim small">${esc(p.pos)}</div></td><td>${chip(p.orig)}</td>
-     <td><div class="tpath">${(p.via || []).map(v => `<span class="tpv" data-tip="<b>${esc(v.day)}</b>${esc(Array.isArray(v.from) ? v.from.map(f => team(sp, f).name).join(" / ") : team(sp, v.from).name)} traded it to ${esc(team(sp, v.to).name)}">${logo(sp, Array.isArray(v.from) ? v.from[0] : v.from)}<i>→</i>${logo(sp, v.to)}<small>${esc(v.day.slice(5).replace("-", "/"))}/${esc(v.day.slice(2, 4))}</small></span>`).join("")}</div></td><td>${chip(p.t)}</td></tr>`).join("")}
+     <td><div class="tpath">${(p.via || []).map(v => `<span class="tpv" tabindex="0"${pickAttr(yr, p.r, p.orig, `Pick ${p.no}, ${p.n}`)} data-tip="<b>${esc(dayTxt(v.day))}</b>${esc(Array.isArray(v.from) ? v.from.map(f => team(sp, f).name).join(" / ") : team(sp, v.from).name)} traded it to ${esc(team(sp, v.to).name)}">${logo(sp, Array.isArray(v.from) ? v.from[0] : v.from)}<i>→</i>${logo(sp, v.to)}<small>${esc(v.day.slice(5).replace("-", "/"))}/${esc(v.day.slice(2, 4))}</small></span>`).join("")}</div></td><td>${chip(p.t)}</td></tr>`).join("")}
    </tbody></table></div>
   </div></section>`;
 }
+// ---------- one traded pick: every trade it was part of, in full ----------
+const dayTxt = day => new Date(day + "T12:00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+const pickAttr = (y, r, orig, lab) => ` role="button" aria-haspopup="dialog" aria-label="${esc(lab)}. Show the full trade" data-pick="${esc([y, r, orig].join("|"))}"`;
+function openPick(sp, y, r, orig) {
+  const D = L(sp), is = i => i.k === "pick" && i.season === y && +i.round === +r && i.orig === orig;
+  const list = D.trades.filter(t => Object.values(t.sides).some(a => a.some(is))).sort((a, b) => a.ms - b.ms);
+  if (!list.length) return;
+  const p = D.drafts[y]?.picks.find(x => x.r === +r && x.orig === orig), owner = p ? p.t : Object.entries(list[list.length - 1].sides).find(([, a]) => a.some(is))[0];
+  const l = p && Object.values(p.l || {}).reduce((a, x) => ({gp: a.gp + x.gp, tot: a.tot + x.tot}), {gp: 0, tot: 0});
+  let d = $("#pickd");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "pickd"; d.setAttribute("aria-labelledby", "pkh"); document.body.appendChild(d);
+    d.addEventListener("click", e => { if (e.target === d || e.target.closest("#pkx") || e.target.closest("a[href^='#']")) d.close(); });
+    d.addEventListener("close", () => document.documentElement.classList.remove("noscroll"));
+    addEventListener("hashchange", () => d.open && d.close());
+  }
+  const row = i => is(i) ? `<div class="pk-this"><span class="pk-tag">This pick</span>${assetLine(sp, i)}</div>` : assetLine(sp, i);
+  d.innerHTML = `<div class="pk-top"><div><p class="small dim">${esc(y)} draft · ${p ? `pick #${p.no}` : `round ${r}`} · traded ${list.length === 1 ? "once" : list.length === 2 ? "twice" : list.length + " times"}</p><h2 id="pkh">${p ? plink(sp, p.pid, p.n) : `${esc(y)} ${ord(+r)}-round pick`}</h2>${p ? `<p class="small dim">${esc(p.pos)} · ${l.gp ? `${f1(l.tot / l.gp)} per game over ${l.gp} games` : "no games yet"}</p>` : ""}</div><button type="button" id="pkx">Close</button></div>
+   <div class="pk-body"><div class="pk-own"><div><small>Original owner</small><span class="tpc">${logo(sp, orig)}<span>${tname(sp, orig)}</span></span></div><i aria-hidden="true">→</i><div><small>${p ? "Used by" : "Owned by"}</small><span class="tpc">${logo(sp, owner)}<span>${tname(sp, owner)}</span></span></div></div>
+   ${list.map((t, k) => `<article class="trade"><div class="th"><span>${dayTxt(t.day)}</span><span>${t.reversed ? "Reversed" : list.length > 1 ? `Trade ${k + 1} of ${list.length}` : "The trade"}</span></div><div class="sides">${Object.entries(t.sides).sort(([, a], [, b]) => b.some(is) - a.some(is)).map(([tm, a]) => `<div class="side">${tlink(sp, tm)}<div class="gets">Received</div>${[...a].sort((m, n) => is(n) - is(m)).map(row).join("") || '<div class="dim small">Nothing</div>'}</div>`).join("")}</div>${verdictBlock(sp, t)}</article>`).join("")}</div>`;
+  hideTip(); document.documentElement.classList.add("noscroll"); d.showModal(); d.scrollTop = 0; $("#pkx").focus({preventScroll: true});
+}
+document.addEventListener("click", e => { const el = e.target.closest("[data-pick]"); if (el) openPick(location.hash.slice(1).split("-")[0], ...el.dataset.pick.split("|")); });
+document.addEventListener("keydown", e => { const el = (e.key === "Enter" || e.key === " ") && e.target.closest?.("[data-pick]"); if (el) { e.preventDefault(); el.click(); } });
 // ---------- draft report cards ----------
 const GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
 function draftCards(sp, d, ming, val) {
