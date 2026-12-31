@@ -497,7 +497,7 @@ function lgStandings(sp, head) {
    <div><div class="sec-h"><h2>Points against</h2><p>Who drew the toughest opponents.</p></div>
    ${bars([...T].sort((a, b) => b.pa - a.pa).map(r => ({label: tlink(sp, r.t), v: r.pa, tip: `<b>${tname(sp, r.t)}</b>${f1(r.pa)} points scored against them`})), {fmt: f0})}</div>
   </div></section>
-  ${oddsBlock(sp, true)}
+  ${s === curSeason(sp) ? oddsBlock(sp, true) : ""}
   <section class="band"><div class="wrap">
    <div class="sec-h"><h2>Schedule swap</h2><p>Each row is a team; each column is another team's schedule. The cell is the record the row team would have with that schedule. The diagonal is the real record. Hover a cell.</p></div>
    <div class="scroll"><div class="heat" style="grid-template-columns:minmax(150px,1.6fr) repeat(${tms.length},minmax(48px,1fr));min-width:${150 + tms.length * 52}px">
