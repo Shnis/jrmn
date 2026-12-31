@@ -779,7 +779,7 @@ function assetLine(sp, i) {
   return `<div class="asset"><div><b>${plink(sp, i.pid, i.n)}</b> <span class="dim small">${esc(i.pos)}</span>${p.inj ? ` <span class="tag inj"${DYN(sp) && injOutlook(sp, i.pid) ? ` data-tip="${esc(injTag(sp, i.pid))}"` : ""}>${esc(p.inj)}</span>` : ""}<small>${i.gp ? `${f1(i.avg)} per game over ${i.gp} ${unit} since` : "No games since"}${i.now && i.now !== undefined ? " · now " + esc(team(sp, i.now).name) : " · now a free agent"}</small></div><div class="v">${i.gp ? f0(i.tot) : ""}</div></div>`;
 }
 // ---------- trade verdicts: the JRMN desk (per-game value, not raw totals) ----------
-const TODAY = new Date("2026-12-24T12:00:00");
+const TODAY = new Date();
 const hashStr = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const pickName = (sp, i) => `${i.season} ${ord(i.round)}-round pick${i.orig ? ` (${team(sp, i.orig).name}'s)` : ""}`;
 const REPL = {};
