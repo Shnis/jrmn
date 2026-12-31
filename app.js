@@ -1483,38 +1483,35 @@ function playerPage(sp, pid) {
   const best = a => a.length ? Math.max(...a.map(g => g.fp)) : null;
   const starts = (s, t) => (p.sw || []).filter(x => x[0] === s && (t == null || x[2] === t)).length;
   const first = p.st[0], tms = [...new Set(p.st.map(x => x.t))];
-  // --- season table: one line per team that season, with each move drawn between the lines
-  const move = x => {
-    const what = x.how === "trade" ? "Traded" : x.how === "draft" ? "" : x.how === "waiver" ? "Claimed on waivers" : x.how === "commissioner" ? "Moved by the commissioner" : "Signed as a free agent";
-    if (x.how === "draft") return `<tr class="mv"><td colspan="7"><div class="mvb"><span class="mvi d">D</span><div><b>${esc(x.pick[0])}, ${ord(x.pick[2])} overall</b><small>${dstr(x.from)} · round ${x.pick[1]}</small></div><span class="mvt">${logo(sp, x.t)}<span>${tname(sp, x.t)}</span></span></div></td></tr>`;
-    const tr = x.how === "trade";
-    return `<tr class="mv"><td colspan="7"><div class="mvb"><span class="mvi ${tr ? "t" : ""}">${tr ? "⇄" : "+"}</span><div><b>${what}${x.bid ? ` for $${x.bid}` : ""}</b><small>${dstr(x.from)}${tr && x.for?.length ? ` · for ${esc(x.for.join(", "))}` : ""}${tr && x.with?.length ? ` · arrived with ${esc(x.with.join(", "))}` : ""}</small></div><span class="mvt">${tr && x.prev ? `${logo(sp, x.prev)}<span>${tname(sp, x.prev)}</span><i>→</i>` : ""}${logo(sp, x.t)}<span>${tname(sp, x.t)}</span></span></div></td></tr>`;
+  // --- season history: one line per season; the dropdown holds each team that season, how he got there, and his numbers there
+  const how = (x, s) => {
+    if (x.s !== s) return "Kept from last season";
+    if (x.how === "draft") return `${esc(x.pick[0])}, ${ord(x.pick[2])} overall (round ${x.pick[1]}) · ${dstr(x.from)}`;
+    if (x.how === "trade") return `<b class="trd">⇄ Traded</b>${x.prev ? ` from ${tname(sp, x.prev)}` : ""} · ${dstr(x.from)}${x.for?.length ? `<br>For ${esc(x.for.join(", "))}` : ""}${x.with?.length ? `<br>Arrived with ${esc(x.with.join(", "))}` : ""}`;
+    return `${x.how === "waiver" ? "Claimed on waivers" : x.how === "commissioner" ? "Moved by the commissioner" : "Signed as a free agent"}${x.bid ? ` for $${x.bid}` : ""} · ${dstr(x.from)}`;
   };
-  const drop = x => `<tr class="mv"><td colspan="7"><div class="mvb"><span class="mvi x">–</span><div><b>${x.end === "gap" ? "Left the team" : "Dropped"}</b><small>${x.end === "gap" ? "Date not in the saved ESPN files" : dstr(x.to)}</small></div><span class="mvt">${logo(sp, x.t)}<span>${tname(sp, x.t)}</span></span></div></td></tr>`;
-  const cell = (s, t, g, lab, st) => `<td class="num yr">${lab}</td><td>${t ? tlink(sp, t) : `<span class="dim">Not on a team</span>`}</td><td class="r">${g.length}</td><td class="r"><b>${g.length ? f1(avg(g)) : "–"}</b></td><td class="r">${g.length ? f1(best(g)) : "–"}</td><td class="r">${g.length ? f1(sum(g)) : "–"}</td><td class="r">${st}</td>`;
-  let body = "";
-  if (sp === "mlb") {
-    const l = p.tot;
-    p.st.forEach((x, i) => { body += move(x) + `<tr><td class="num yr">2026</td><td>${tlink(sp, x.t)}</td><td class="r dim" colspan="5">${dstr(x.from)} to ${x.to ? (x.end === "gap" ? "later that season" : dstr(x.to)) : "season's end"}</td></tr>`; if (x.to && x.end !== "trade") body += drop(x); });
-    body += `<tr class="tot"><td class="num yr">2026</td><td><b>Season total</b></td><td class="r">${l.gp}</td><td class="r"><b>${f1(l.avg)}</b></td><td class="r">–</td><td class="r">${f1(l.tot)}</td><td class="r">–</td></tr>`;
-  } else {
-    let shown = 0;
-    seas.forEach((s, si) => {
-      const g = all.filter(x => x.s === s), used = [...new Set(g.map(x => x.k))];
-      const seq = []; g.forEach(x => { const q = seq[seq.length - 1]; if (q && q.k === x.k) q.g.push(x); else seq.push({k: x.k, g: [x]}); });
-      const stS = p.st.map((x, i) => ({x, i})).filter(o => o.x.s === s && o.i >= shown);
-      let html = "", n = 0;
-      const upto = k => { while (shown <= k && shown < p.st.length) { const x = p.st[shown], pv = p.st[shown - 1]; if (pv && pv.end === "drop") html += drop(pv); html += move(x); shown++; } };
-      seq.forEach(q => {
-        if (q.k != null) upto(q.k);
-        html += `<tr>${cell(s, q.k == null ? null : p.st[q.k].t, q.g, s, q.k == null ? "–" : starts(s, p.st[q.k].t))}</tr>`; n++;
-      });
-      stS.forEach(o => upto(o.i));
-      if (n > 1) html += `<tr class="tot">${cell(s, null, g, s, starts(s)).replace(/<span class="dim">Not on a team<\/span>/, `<b>${s} total</b>`)}</tr>`;
-      body += html;
+  const left = (x, s) => x.end === "gap" ? "<br>Left the team later that season (date not in the saved ESPN files)" : x.end === "drop" && x.to && leftIn(x) === s ? `<br>Dropped · ${dstr(x.to)}` : "";
+  const leftIn = x => { const i = p.st.indexOf(x), nx = p.st[i + 1]; let z = x.s; seas.forEach(s => { if (s >= x.s && all.some(g => g.s === s && g.k === i)) z = s; }); return nx && nx.s < z ? nx.s : z; };
+  const nums = v => v.map(([l, n, c]) => `<span class="${c || ""}"><b>${n}</b><small>${l}</small></span>`).join("");
+  const seasons = seas.map(s => {
+    const g = all.filter(x => x.s === s), rows = [];
+    g.forEach(x => { const q = rows[rows.length - 1]; if (q && q.k === x.k) q.g.push(x); else rows.push({k: x.k, g: [x]}); });
+    p.st.forEach((x, i) => { if (x.s === s && !rows.some(r => r.k === i)) { const at = rows.findIndex(r => r.k != null && r.k > i); rows.splice(at < 0 ? rows.length : at, 0, {k: i, g: []}); } });
+    if (!rows.length && sp === "mlb") rows.push({k: null, g: []});
+    if (!rows.length || (sp !== "mlb" && !rows.some(r => r.k != null))) return "";
+    const sw = (p.sw || []).filter(x => x[0] === s); rows.forEach(r => { r.st = 0; });
+    sw.forEach(x => {                                            // each start goes to the stint it happened in, even if he had two with that team
+      const c = rows.filter(r => r.k != null && p.st[r.k].t === x[2]); if (!c.length) return;
+      const far = r => r.g.length ? Math.max(0, r.g[0].w - x[1], x[1] - r.g[r.g.length - 1].w) : 99;
+      c.sort((m, n) => far(m) - far(n))[0].st++;
     });
-    const z = p.st[p.st.length - 1]; if (z && z.end === "drop") body += drop(z);
-  }
+    const own_ = rows.filter(r => r.k != null), chain = own_.map(r => p.st[r.k].t).filter((t, i, z) => t !== z[i - 1]), trades = own_.filter(r => p.st[r.k].s === s && p.st[r.k].how === "trade").length;
+    const m = sp === "mlb", T = m ? p.tot : {gp: g.length, avg: avg(g), tot: sum(g)}, has = T.gp > 0;
+    const top = nums([["Per game", has ? f1(T.avg) : "–", "main"], ["Games", T.gp || "–"], ["Total", has ? f1(T.tot) : "–", "wide"], ...(m ? [] : [["Starts", sw.length, "wide"]])]);
+    return `<details class="sea"><summary><span class="yr">${s}</span><span class="who">${chain.map((t, i) => `${i ? `<i aria-hidden="true">→</i>` : ""}<span class="t">${logo(sp, t)}<span class="${chain.length > 1 ? "nm" : ""}${chain.length > 2 ? " many" : ""}">${tname(sp, t)}</span></span>`).join("")}${chain.length ? "" : `<span class="dim">Not on a JRMN team</span>`}${chain.length > 1 ? `<small>${chain.length} teams${trades ? ` · ${trades} trade${trades === 1 ? "" : "s"}` : ""}</small>` : ""}</span><span class="ns">${top}</span><span class="chev" aria-hidden="true"></span></summary>
+     <div class="stints">${rows.map(r => { const x = r.k == null ? null : p.st[r.k];
+      return `<div class="stint"><div class="sw">${x ? `${tlink(sp, x.t)}<p>${how(x, s)}${left(x, s)}</p>` : `<span class="dim">${m ? "No JRMN team in the saved ESPN files" : "Not on a JRMN team"}</span>`}</div>${m ? "" : `<span class="ns">${r.g.length ? nums([["Per game", f1(avg(r.g)), "main"], ["Games", r.g.length], ["Best", f1(best(r.g))], ["Total", f1(sum(r.g)), "wide"], ["Starts", x ? r.st : "–"]]) : r.st ? nums([["Starts", r.st]]) : `<small class="dim">${p.pos === "DEF" ? "" : "No games"}</small>`}</span>`}</div>`; }).join("")}${m && own_.length > 1 ? `<p class="small dim" style="padding-bottom:12px">Baseball has season totals only, so the numbers can't be split by team.</p>` : ""}</div></details>`;
+  }).reverse().join("");
   // --- every game, shaded by the team he played for
   after(() => {
     const el = $("#pgames"); if (!el) return;
@@ -1543,8 +1540,8 @@ function playerPage(sp, pid) {
     <div class="pills">${cur ? `<a class="pill pteam" href="#${sp}-team-${esc(cur.t)}">${logo(sp, cur.t)} ${tname(sp, cur.t)}</a>` : `<span class="pill">Free agent</span>`}${p.inj ? `<span class="pill">${esc(p.inj)}</span>` : ""}${first?.pick ? `<span class="pill">${esc(first.pick[0])}: ${ord(first.pick[2])} overall</span>` : ""}<span class="pill">${tms.length} JRMN team${tms.length === 1 ? "" : "s"}</span></div>
     ${p.pos === "DEF" && !all.length ? `<p class="lead" style="margin-top:18px">Team defenses have no game log here, so this page shows only who has owned them.</p>` : `<div class="tiles" style="margin-top:18px">${tiles.join("")}</div>`}</div></div></section>
   ${p.ac.length ? `<section class="band alt"><div class="wrap"><div class="sec-h"><h2>Accolades</h2></div><div class="acs">${p.ac.map(a => `<div class="ac ${a[0]}"><span class="aci" aria-hidden="true">${a[0] === "champ" ? realTrophy(sp, 46) : ACI[a[0]]}</span><div><b>${esc(a[2])}</b><small>${a[1] ? esc(a[1]) + " · " : ""}${esc(a[3])}</small></div></div>`).join("")}</div></div></section>` : ""}
-  <section class="band"><div class="wrap"><div class="sec-h"><h2>Season history</h2><p>Every JRMN team, with each move shown where it happened.</p></div>
-   <div class="scroll"><table class="ph ${sp}"><thead><tr><th>Season</th><th>Fantasy team</th><th class="r">Games</th><th class="r">Per game</th><th class="r">Best</th><th class="r">Total</th><th class="r">Starts</th></tr></thead><tbody>${body}</tbody></table></div></div></section>
+  <section class="band"><div class="wrap"><div class="sec-h"><h2>Season history</h2><p>One line per season. Open a season for each team, trade and pickup.</p></div>
+   <div class="seas">${seasons}</div></div></section>
   ${all.length ? `<section class="band alt"><div class="wrap"><div class="sec-h"><h2>Every game</h2><p>Fantasy points per game. A solid line marks a new team, a dotted line a new season.</p></div><div id="pgames"></div></div></section>` : ""}`;
 }
 
