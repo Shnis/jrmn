@@ -565,14 +565,14 @@ function paintBanner(b, img, k) {
   // accent field across the top with a curved lower edge
   x.fillStyle = acc; x.beginPath(); x.moveTo(0, 0); x.lineTo(W, 0); x.lineTo(W, 168); x.quadraticCurveTo(W / 2, 214, 0, 168); x.closePath(); x.fill();
   x.strokeStyle = pale; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, 172); x.quadraticCurveTo(W / 2, 218, W, 172); x.stroke();
-  // woven texture
-  x.globalAlpha = .05; x.fillStyle = "#000"; for (let y = 0; y < H; y += 3) x.fillRect(0, y, W, 1);
-  x.fillStyle = "#fff"; for (let i = 0; i < W; i += 3) x.fillRect(i, 0, 1, H);
+  // woven texture: upright threads only. The wave stretches the cloth up and down, which makes thin level threads flicker as stripes
+  x.globalAlpha = .06; x.fillStyle = "#fff"; for (let i = 0; i < W; i += 3) x.fillRect(i, 0, 1, H);
   x.globalAlpha = 1;
-  x.fillStyle = "rgba(0,0,0,.22)"; x.fillRect(0, 0, W, 9);          // sewn sleeve around the rod
   x.restore();
   x.strokeStyle = acc; x.lineWidth = 7; x.lineJoin = "miter"; shape(3.5); x.stroke();
   x.strokeStyle = pale; x.globalAlpha = .75; x.lineWidth = 1.2; shape(11); x.stroke(); x.globalAlpha = 1;
+  // soft shadow under the rod, over the trim and with no hard edge (a hard one showed as a line that came and went)
+  const rod = x.createLinearGradient(0, 0, 0, 26); rod.addColorStop(0, "rgba(0,0,0,.34)"); rod.addColorStop(1, "rgba(0,0,0,0)"); x.save(); shape(0); x.clip(); x.fillStyle = rod; x.fillRect(0, 0, W, 26); x.restore();
   x.textAlign = "center"; x.textBaseline = "alphabetic";
   const mid = W / 2;
   const line = (t, y, size, color, o = {}) => {                         // one line, shrunk to fit
@@ -630,12 +630,13 @@ async function hangBanners(list) {
   const pic = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
   if (document.fonts) await wait(Promise.all(["700 20px Cinzel", "800 20px Cinzel", "400 20px Anton", "600 14px 'DM Sans'", "700 14px 'DM Sans'"].map(f => document.fonts.load(f))), 3000);
   const art = await Promise.all(list.map(async b => paintBanner(b, await wait(pic(b.logo), 6000), k)));
+  const top = 24 * k;                                                     // the strip at the rod hangs still, so its thin trim line never shimmers
   const N = 150, sw = W * k / N;                                          // 2px columns (whole device pixels, so no seams)
   const draw = (c, a, i, t) => {
     const x = c.getContext("2d"), f = i * 1.7;
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, c.width, c.height);
     const wave = u => Math.sin(u * 6.2 - t * 1.15 + f) * 8 + Math.sin(u * 3.1 - t * .7 + f * 2) * 6;
-    for (let n = 0; n < N; n++) x.drawImage(a, n * sw, 0, sw, H * k, n * sw, 0, sw, (H + wave(n / N)) * k);
+    for (let n = 0; n < N; n++) { const o = n < N - 1 ? sw + 1 : sw; x.drawImage(a, n * sw, 0, o, top, n * sw, 0, o, top); x.drawImage(a, n * sw, top, o, H * k - top, n * sw, top, o, H * k - top + wave(n / N) * k); }   // 1px overlap: no gaps between columns on any graphics card
     x.globalCompositeOperation = "source-atop";                           // folds: light and shade follow the slope of the wave
     const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, "rgba(0,0,0,.05)"); g.addColorStop(1, "rgba(0,0,0,1)");
     const l = x.createLinearGradient(0, 0, 0, c.height); l.addColorStop(0, "rgba(255,255,255,.05)"); l.addColorStop(1, "rgba(255,255,255,1)");
