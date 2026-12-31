@@ -488,7 +488,19 @@ nav.main.ef-l.ef-r,.sub nav.ef-l.ef-r,.seg.ef-l.ef-r,.scroll.ef-l.ef-r{-webkit-m
 /* search */
 #sbtn{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff}#sbtn:hover{background:#fff;color:var(--deep)}
 #search{width:min(600px,calc(100vw - 24px));margin:min(12vh,90px) auto auto;padding:16px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);box-shadow:0 24px 70px rgba(12,5,35,.5)}
-#search::backdrop,#pickd::backdrop{background:rgba(18,8,48,.6)}
+#sbnews{width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);margin:auto;padding:0;border:1px solid #4b4b55;border-radius:16px;background:#08080a;color:#fff;overflow:auto;overscroll-behavior:contain;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+#sbnews[open]{animation:sbin .35s cubic-bezier(.2,.9,.3,1)}@keyframes sbin{from{opacity:0;transform:translateY(18px) scale(.97)}}
+.sbn-art{display:block;width:100%;height:auto}#sbnews:focus{outline:0}.sbn-xw{position:sticky;top:0;height:0;z-index:2}.sbn-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(30,30,36,.85);color:#fff;font-size:17px;cursor:pointer}
+.sbn-b{padding:4px 20px 22px;text-align:center}.sbn-k{margin:0;color:#c9c9d2;font-size:14px;font-weight:600}.sbn-b h2{margin:2px 0 14px;font-size:clamp(24px,6.4vw,32px);line-height:1.1}
+.sbn-vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:start}.sbn-vs i{font:400 24px Anton,sans-serif;color:#ff5a36;margin-top:36px}
+.sbn-t{display:grid;justify-items:center;gap:2px;color:#fff;text-decoration:none}.sbn-t .sbn-l{width:104px;height:104px;border:3px solid #d5d5dc;margin-bottom:8px;font-size:30px}.sbn-t b{font-size:19px;line-height:1.2}.sbn-t small{color:#c9c9d2;font-size:14px}.sbn-t .num{font-size:30px;margin-top:6px}
+.sbn-road{margin-top:18px;padding-top:14px;border-top:1px solid #33333c}.sbn-road h3{margin:0 0 8px;font-size:16px}.sbn-road>div{display:grid;grid-template-columns:1fr 1fr;gap:16px}.sbn-road ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;align-content:start}.sbn-road li{display:grid;font-size:14px}.sbn-road li span,.sbn-road li small{color:#c9c9d2;font-size:13px}.sbn-road li b{font-size:17px}
+.sbn-n{margin:16px 0;color:#e4e4ea;font-size:15px}.sbn-go{display:inline-block;padding:13px 26px;border-radius:999px;background:linear-gradient(90deg,#c4126f,#d92a1c);color:#fff;font-weight:700;text-decoration:none}
+#sbnews .sbn-w .sbn-l{width:150px;height:150px;border:4px solid #ffc94d;box-shadow:0 0 44px rgba(255,190,60,.4)}#sbnews .sbn-w b{font-size:26px;min-height:0;display:block}
+.sbn-fin{margin:14px 0 18px}.sbn-fin .num{display:block;font-size:44px;line-height:1.1}.sbn-lo{display:inline-flex;align-items:center;gap:7px;color:#e4e4ea}
+.sbn-f{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;margin:0 0 20px;padding:14px 0 0;border-top:1px solid #33333c}.sbn-f dt{color:#c9c9d2;font-size:13px}.sbn-f dd{margin:2px 0 0;font-size:17px;font-weight:700;line-height:1.25}.sbn-f dd small{display:block;color:#c9c9d2;font-weight:400;font-size:13px}
+@media(max-width:480px){.sbn-t .sbn-l{width:84px;height:84px}.sbn-vs i{margin-top:28px}.sbn-t b{font-size:17px;min-height:2.4em;display:grid;align-items:center}.sbn-b{padding:2px 16px 20px}}
+#sbnews::backdrop,#search::backdrop,#pickd::backdrop{background:rgba(18,8,48,.6)}
 html.noscroll{overflow:hidden}[data-pick]{cursor:pointer}
 #pickd{width:min(680px,calc(100vw - 24px));max-height:min(86vh,900px);max-height:min(86dvh,900px);margin:auto;padding:0;border:0;border-radius:14px;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain}
 .pk-top{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px 12px;background:var(--bg);border-bottom:1px solid var(--rule)}
@@ -575,6 +587,6 @@ html.noscroll{overflow:hidden}[data-pick]{cursor:pointer}
  <p id="gen"></p>
 </div></footer>
 <div id="tip" role="status" aria-live="polite"></div>
-<script src="app.js?v=20261231-16"></script>
+<script src="app.js?v=20261231-17"></script>
 </body>
 </html>

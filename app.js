@@ -267,6 +267,7 @@ function home() {
   const facts = didYouKnow();
   const champs = ["nba", "nfl", "mlb"].map(sp => { const s = L(sp).seasons.filter(x => L(sp).champs[x]?.champ).pop(); return {sp, s, t: L(sp).champs[s]?.champ}; }).filter(c => c.t);   // reigning champion of each league
   const lastTour = pk.tours[pk.tours.length - 1];
+  after(() => setTimeout(() => /^#?(home)?$/.test(location.hash) && !document.querySelector("dialog[open]") && superBowlNews(), 700));
   return `
   <section class="hero band home-hero">${HOMEART}<div class="wrap">
     <p class="kick">Est. 2023 · Poker, hoops, football, baseball and games we made ourselves</p>
@@ -2459,6 +2460,43 @@ function lgCompare(sp, head, a, b) {
   <section class="band"><div class="wrap"><div class="sec-h"><h2>How they got here</h2></div><div class="grid2">${hist(S[0])}${hist(S[1])}</div></div></section>`;
 }
 window.cmpPhoto = (img, key, n) => { img.onerror = () => img.remove(); const f = `data/photos-${String(n).padStart(2, "0")}.json`; (PACKS[f] = PACKS[f] || fetch(f).then(r => { if (!r.ok) throw 0; return r.json(); })).then(j => { if (!j[key]) throw 0; img.src = "data:image/webp;base64," + j[key]; }).catch(() => img.remove()); };
+
+// ===================== HOME PAGE NEWS POP-UP: the football title game =====================
+// Shows once per visitor when the final is set, then once more with the winner until the `until` date (two weeks after the final). A season needs its own entry here to get one.
+const SB_ART = {2026: {img: "img/superbowl-2026.webp", until: "2027-01-19"}};
+function superBowlNews(force) {
+  const sp = "nfl", D = L(sp), s = curSeason(sp), po = D.playoffs?.[s] || [], g = po.find(x => x.label === "Championship");
+  if (!SB_ART[s] || !g || $("#sbnews")?.open || Date.now() > new Date(SB_ART[s].until + "T23:59:59")) return;
+  const key = "jrmn-sb-" + s + (g.win ? "-won" : "");
+  try { if (!force && localStorage.getItem(key)) return; } catch (e) {}
+  const no = D.seasons.indexOf(s) + 1, row = t => D.tables[s].find(r => r.t === t), h = D.h2h?.[`${g.a}|${g.b}`];
+  const path = t => po.filter(x => x.win === t && /quarter|semi/i.test(x.label)).map(x => { const o = x.a === t ? x.b : x.a, [p, q] = x.a === t ? [x.pa, x.pb] : [x.pb, x.pa]; return `<li><span>${esc(x.label)}</span><b>${f1(p)}–${f1(q)}</b><small>over ${tname(sp, o)}</small></li>`; }).join("");
+  const side = t => { const r = row(t); return `<a class="sbn-t" href="#nfl-team-${esc(t)}">${logo(sp, t, "sbn-l")}<b>${tname(sp, t)}</b><small>${esc(team(sp, t).owner)}</small><span class="num">${rec(r.w, r.l, r.tie)}</span><small>Finished ${ord(r.rank)}</small></a>`; };
+  const road = t => { const bye = !po.some(x => /quarter/i.test(x.label) && (x.a === t || x.b === t)); return `<ul>${bye ? "<li><span>Quarterfinal</span><b>Bye</b></li>" : ""}${path(t)}</ul>`; };
+  const titles = [g.a, g.b].filter(t => D.alltime.find(a => a.t === t)?.titles).length;
+  let body = "";
+  if (g.win) {
+    const c = g.win, l = c === g.a ? g.b : g.a, [p, q] = c === g.a ? [g.pa, g.pb] : [g.pb, g.pa], m = D.champs?.[s]?.mvp, r = row(c), n = D.alltime.find(a => a.t === c)?.titles || 1;
+    body = `<div class="sbn-b"><p class="sbn-k">JRMN news · final</p><h2 id="sbnh">Super Bowl ${no} champion</h2>
+     <a class="sbn-t sbn-w" href="#nfl-team-${esc(c)}">${logo(sp, c, "sbn-l")}<b>${tname(sp, c)}</b><small>${esc(team(sp, c).owner)}</small></a>
+     <div class="sbn-fin"><span class="num">${f1(p)}–${f1(q)}</span><span class="sbn-lo">over ${logo(sp, l)} ${tname(sp, l)}</span></div>
+     <dl class="sbn-f"><div><dt>Regular season</dt><dd>${rec(r.w, r.l, r.tie)}</dd></div><div><dt>Football titles</dt><dd>${n === 1 ? "First" : n}</dd></div>${m ? `<div><dt>Finals MVP</dt><dd>${esc(m.n)}<small>${f1(m.fp)} points</small></dd></div>` : ""}</dl>
+     <a class="sbn-go" href="#nfl-banners">See the banner</a></div>`;
+  }
+  const seen = () => { try { localStorage.setItem(key, "1"); } catch (e) {} };   // saved on the tap itself: the close event can lose a race with a reload
+  const d = document.createElement("dialog"); d.id = "sbnews"; d.setAttribute("aria-labelledby", "sbnh");
+  d.innerHTML = `<div class="sbn-xw"><button type="button" class="sbn-x" aria-label="Close">✕</button></div><img class="sbn-art" src="${SB_ART[s].img}" width="1360" height="765" alt="JRMN Super Bowl ${no}">
+   ${body || `<div class="sbn-b"><p class="sbn-k">JRMN news · week ${g.w}</p><h2 id="sbnh">Super Bowl ${no} is set</h2>
+   <div class="sbn-vs">${side(g.a)}<i>VS</i>${side(g.b)}</div>
+   <div class="sbn-road"><h3>How they got here</h3><div>${road(g.a)}${road(g.b)}</div></div>
+   <p class="sbn-n">${titles ? "" : "Neither team has won a title, so there will be a first-time champion."}${h && h[0] + h[1] + (h[2] || 0) ? ` All time, ${h[0] === h[1] ? `they're tied ${h[0]}–${h[1]}` : `${tname(sp, h[0] > h[1] ? g.a : g.b)} lead ${Math.max(h[0], h[1])}–${Math.min(h[0], h[1])}`}.` : titles ? "" : " They have never played each other."}</p>
+   <a class="sbn-go" href="#nfl">See the bracket</a></div>`}`;
+  document.body.appendChild(d);
+  d.addEventListener("click", e => { if (e.target === d || e.target.closest("a,.sbn-x")) { seen(); d.close(); } });
+  d.addEventListener("close", () => { seen(); document.documentElement.classList.remove("noscroll"); d.remove(); });
+  addEventListener("hashchange", () => d.open && d.close(), {once: true});
+  document.documentElement.classList.add("noscroll"); d.showModal(); d.tabIndex = -1; d.focus({preventScroll: true});
+}
 
 // ===================== SEASON RECAP =====================
 const finished = sp => L(sp).seasons.filter(s => L(sp).champs[s]?.champ);
