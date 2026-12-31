@@ -632,19 +632,23 @@ async function hangBanners(list) {
   const art = await Promise.all(list.map(async b => paintBanner(b, await wait(pic(b.logo), 6000), k)));
   const top = 24 * k;                                                     // the strip at the rod hangs still, so its thin trim line never shimmers
   const N = 150, sw = W * k / N;                                          // 2px columns (whole device pixels, so no seams)
+  const SH = 48, sc = document.createElement("canvas"); sc.width = N; sc.height = SH;
+  const sx = sc.getContext("2d"), shade = sx.createImageData(N, SH);
   const draw = (c, a, i, t) => {
     const x = c.getContext("2d"), f = i * 1.7;
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, c.width, c.height);
     const wave = u => Math.sin(u * 6.2 - t * 1.15 + f) * 8 + Math.sin(u * 3.1 - t * .7 + f * 2) * 6;
     for (let n = 0; n < N; n++) { const o = n < N - 1 ? sw + 1 : sw; x.drawImage(a, n * sw, 0, o, top, n * sw, 0, o, top); x.drawImage(a, n * sw, top, o, H * k - top, n * sw, top, o, H * k - top + wave(n / N) * k); }   // 1px overlap: no gaps between columns on any graphics card
-    x.globalCompositeOperation = "source-atop";                           // folds: light and shade follow the slope of the wave
-    const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, "rgba(0,0,0,.05)"); g.addColorStop(1, "rgba(0,0,0,1)");
-    const l = x.createLinearGradient(0, 0, 0, c.height); l.addColorStop(0, "rgba(255,255,255,.05)"); l.addColorStop(1, "rgba(255,255,255,1)");
+    // folds: light and shade follow the slope of the wave. Worked out as one small picture and laid over the cloth in a single draw:
+    // iPhones sometimes painted a column solid white when each column was filled on its own with an almost invisible gradient
+    const px = shade.data;
     for (let n = 0; n < N; n++) {
       const d = (wave((n + 1) / N) - wave((n - 1) / N)) * N / 2 / 68;      // -1..1
-      x.globalAlpha = Math.min(.42, Math.abs(d) * (d > 0 ? .4 : .2)); x.fillStyle = d > 0 ? g : l; x.fillRect(n * sw, 0, sw, c.height);
+      const v = d > 0 ? 0 : 255, m = Math.min(.42, Math.abs(d) * (d > 0 ? .4 : .2)) * 255;
+      for (let r = 0; r < SH; r++) { const q = (r * N + n) * 4; px[q] = px[q + 1] = px[q + 2] = v; px[q + 3] = m * (.05 + .95 * r / (SH - 1)); }
     }
-    x.globalAlpha = 1;
+    sx.putImageData(shade, 0, 0);
+    x.globalCompositeOperation = "source-atop"; x.drawImage(sc, 0, 0, N, SH, 0, 0, c.width, c.height); x.globalCompositeOperation = "source-over";
   };
   const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const seen = new Set(cv);
