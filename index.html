@@ -539,6 +539,7 @@ html.noscroll{overflow:hidden}[data-pick]{cursor:pointer}
 .rspot-w{padding-bottom:0}.rspot{display:flex;align-items:center;gap:18px;padding:16px 22px;border-radius:12px;background:var(--deep);color:#fff;text-decoration:none}.rspot small,.rspot b,.rspot em{display:block}.rspot small{color:var(--chalk);font-size:14px}.rspot b{font:400 clamp(19px,2.6vw,28px)/1.12 "Archivo Black",sans-serif}.rspot em{font-style:normal;font-weight:700;margin-top:4px}.rspot:hover em{text-decoration:underline}
 .rtile .rt-tm b,.hits b,.pod b{overflow-wrap:anywhere}
 @media(max-width:640px){header .top{position:relative}#sbtn{position:absolute;right:max(12px,4vw);top:2px;width:40px;height:40px}.podds .odb{display:none}.odw{grid-template-columns:50px 32px;min-width:0;gap:6px}.podds td,.podds th{padding-inline:6px}.cmp-q .hits li{grid-template-columns:minmax(0,1fr)}.cmp-q .hits .logo{display:none}.rspot{padding:14px;gap:12px}}
+.wmshine{transform:translateX(0);animation:wmshine 6s ease-in-out 1s infinite}@keyframes wmshine{0%{transform:translateX(0)}22%,100%{transform:translateX(1260px)}}@media (prefers-reduced-motion:reduce){.wmshine{display:none}}
 </style>
 </head>
 <body>
@@ -550,7 +551,10 @@ html.noscroll{overflow:hidden}[data-pick]{cursor:pointer}
 <path d="M152 214 C360 224 620 216 858 198 C890 195 916 187 944 170" fill="none" stroke="url(#wmg)" stroke-width="9" stroke-linecap="round"/>
 <text x="500" y="170" text-anchor="middle" font-family="Yellowtail,cursive" font-size="150" fill="none" stroke="#15101d" stroke-width="26" stroke-linejoin="round">Jörmungandr</text>
 <text x="500" y="170" text-anchor="middle" font-family="Yellowtail,cursive" font-size="150" fill="none" stroke="#fff" stroke-width="15" stroke-linejoin="round">Jörmungandr</text>
-<text x="500" y="170" text-anchor="middle" font-family="Yellowtail,cursive" font-size="150" fill="url(#wmg)">Jörmungandr</text></svg></a>
+<text x="500" y="170" text-anchor="middle" font-family="Yellowtail,cursive" font-size="150" fill="url(#wmg)">Jörmungandr</text><defs><linearGradient id="wmsh"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity=".88"/><stop offset=".65" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="wmsk" maskUnits="userSpaceOnUse" x="118" y="22" width="852" height="222"><path d="M152 214 C360 224 620 216 858 198 C890 195 916 187 944 170" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/>
+<path d="M152 214 C360 224 620 216 858 198 C890 195 916 187 944 170" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+<text x="500" y="170" text-anchor="middle" font-family="Yellowtail,cursive" font-size="150" fill="none" stroke="#fff" stroke-width="15" stroke-linejoin="round">Jörmungandr</text>
+<text x="500" y="170" text-anchor="middle" font-family="Yellowtail,cursive" font-size="150" fill="#fff">Jörmungandr</text></mask></defs><g mask="url(#wmsk)"><g class="wmshine"><rect x="-110" y="0" width="190" height="270" fill="url(#wmsh)" transform="skewX(-20)"/></g></g></svg></a>
   <nav class="main" id="nav" aria-label="Sections">
    <a href="#home" data-s="home">Home</a>
    <a href="#poker" data-s="poker">Poker</a>
@@ -571,6 +575,6 @@ html.noscroll{overflow:hidden}[data-pick]{cursor:pointer}
  <p id="gen"></p>
 </div></footer>
 <div id="tip" role="status" aria-live="polite"></div>
-<script src="app.js?v=20261231-15"></script>
+<script src="app.js?v=20261231-16"></script>
 </body>
 </html>
