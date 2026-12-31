@@ -2484,6 +2484,25 @@ function lgRecap(sp, head, yr) {
   <section class="band"><div class="wrap"><div class="sec-h"><h2>Regular season standings</h2></div>${miniTable(sp, T)}</div></section>`;
 }
 
+// ===================== stay current =====================
+// browsers can hold on to an old copy (GitHub allows 10 minutes; an open tab or home-screen app keeps it for days):
+// on opening and on coming back to the page, reload once if a newer version is out
+{
+  const stamp = t => (t.match(/app\.js\?v=([\w-]+)/) || [])[1], mine = stamp([...document.scripts].map(x => x.src).join(" "));
+  let last = 0;
+  const check = async () => {
+    if (!mine || document.hidden || Date.now() - last < 60000 || !/github\.io$|^localhost$/.test(location.hostname)) return;
+    last = Date.now();
+    try {
+      const now = stamp(await (await fetch(location.pathname, {cache: "reload"})).text());   // also replaces the browser's saved copy
+      if (now && now !== mine && sessionStorage.getItem("jrmn-v") !== now) { sessionStorage.setItem("jrmn-v", now); location.reload(); }
+    } catch (e) { /* offline: keep what's here */ }
+  };
+  check();
+  document.addEventListener("visibilitychange", check);
+  addEventListener("pageshow", e => { if (e.persisted) { last = 0; check(); } });
+}
+
 // ===================== boot =====================
 (async () => {
   try {
