@@ -204,7 +204,7 @@ function route() {
   { const ml = $("#miniled"); if (ml) ml.hidden = h === "home"; }
   document.querySelectorAll("#nav a").forEach(a => a.setAttribute("aria-current", a.dataset.s === sec ? "page" : "false"));
   const subs = SUBS[sec] || [];
-  const subKey = /-team-/.test(h) ? sec + "-teams" : h;
+  const subKey = /-team-/.test(h) ? sec + "-teams" : /-player-/.test(h) ? sec + "-players" : h;
   $("#subnav").innerHTML = subs.map(([k, n]) => `<a href="#${k}" ${k === subKey ? 'aria-current="page"' : ""}>${n}</a>`).join("");
   $(".sub").style.display = subs.length ? "" : "none";
   const app = $("#app");
@@ -373,6 +373,7 @@ after(() => {});
 function league(sp, page, arg) {
   const D = L(sp);
   if (page === "team") return teamPage(sp, arg);
+  if (page === "player") return playerPage(sp, arg);
   const head = (title, sub) => `<section class="hero ${page === "overview" ? "" : "deep"} band">${ART(sp)}<div class="wrap"><p class="kick">${esc(D.name)} · ${SPORT[sp].label}${sp === "mlb" ? " on ESPN" : " dynasty"} · ${esc(D.status)}</p><h1>${title}</h1>${sub ? `<p style="color:var(--chalk);max-width:62ch">${sub}</p>` : ""}</div></section>`;
   const P = {overview: lgOverview, standings: lgStandings, results: lgResults, hall: lgHall, banners: lgBanners, records: lgRecords, shame: lgShame, trades: lgTrades, draft: lgDraft, players: lgPlayers, teams: lgTeams}[page] || lgOverview;
   const html = P(sp, head);
@@ -1415,9 +1416,164 @@ function lgPlayers(sp, head) {
     <input type="search" id="pq" placeholder="Search a player" value="${esc(STATE[sp + "pq"] || "")}" aria-label="Search a player">
    </div></div>
    <div class="scroll"><table><thead><tr><th>#</th><th>Player</th><th>Pos</th><th>Team</th><th class="r">Games</th><th class="r">Per game</th><th class="r">Best game</th>${prev ? `<th class="r">${prev} per game</th>` : ""}</tr></thead><tbody>
-   ${list.slice(0, 200).map((p, i) => `<tr><td class="num">${p.cur.gp >= ming ? i + 1 : ""}</td><td class="name"><b>${esc(p.n)}</b>${p.inj ? ` <span class="tag inj">${esc(p.inj)}</span>` : ""}</td><td>${esc(p.pos)}</td><td>${tlink(sp, p.team)}</td><td class="r">${p.cur.gp}</td><td class="r"><b>${p.cur.gp >= ming ? f1(p.cur.avg) : p.cur.gp ? "Too soon" : "–"}</b></td><td class="r">${p.cur.gp && p.cur.best != null ? f1(p.cur.best) : "–"}</td>${prev ? `<td class="r">${p.l[prev]?.gp ? f1(p.l[prev].avg) : "–"}</td>` : ""}</tr>`).join("")}
+   ${list.slice(0, 200).map((p, i) => `<tr><td class="num">${p.cur.gp >= ming ? i + 1 : ""}</td><td class="name"><a class="plink" href="#${sp}-player-${esc(p.pid)}"><b>${esc(p.n)}</b></a>${p.inj ? ` <span class="tag inj">${esc(p.inj)}</span>` : ""}</td><td>${esc(p.pos)}</td><td>${tlink(sp, p.team)}</td><td class="r">${p.cur.gp}</td><td class="r"><b>${p.cur.gp >= ming ? f1(p.cur.avg) : p.cur.gp ? "Too soon" : "–"}</b></td><td class="r">${p.cur.gp && p.cur.best != null ? f1(p.cur.best) : "–"}</td>${prev ? `<td class="r">${p.l[prev]?.gp ? f1(p.l[prev].avg) : "–"}</td>` : ""}</tr>`).join("")}
    </tbody></table></div>
   </div></section>`;
+}
+
+// ===================== PLAYER PROFILES =====================
+const dstr = ms => new Date(ms).toLocaleDateString("en-US", {timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric"});
+const HOW = {draft: "Drafted", trade: "Trade", waiver: "Waivers", free_agent: "Free agent", commissioner: "Commissioner move"};
+// One drawn uniform per team: [base, trim, letters, chest word, font, size, slant, pattern]
+const UNI = {
+  "nba-1": ["#0e1b33", "#8fd0ff", "#eaf7ff", "Lettuce", "Yellowtail", 46, -9, "ice"],
+  "nba-2": ["#ece4d2", "#a87a2c", "#6b4a16", "DOOMSDAY", "Cinzel", 22, 0, "rays"],
+  "nba-3": ["#1c3f78", "#e2a94a", "#ffe2a6", "Odysseus", "Metamorphous", 25, 0, "waves"],
+  "nba-4": ["#c9202b", "#2fa24a", "#ffe14d", "Plumbers", "Bangers", 37, -5, "bricks"],
+  "nba-5": ["#1677d8", "#ffffff", "#ffffff", "Coop", "Pacifico", 42, -6, "burst"],
+  "nba-6": ["#4d5a2c", "#e0c25a", "#fff4c4", "TANK", "Black Ops One", 38, 0, "camo"],
+  "nba-7": ["#e7c67a", "#5b3a86", "#3f2466", "Shnookums", "Lobster", 28, -6, "dots"],
+  "nba-8": ["#141210", "#d9a441", "#f3cf7a", "Colombian", "Rye", 23, 0, "pin"],
+  "nba-9": ["#0b0d14", "#e0342f", "#ffffff", "EMPIRE", "Audiowide", 28, 0, "stars"],
+  "nba-10": ["#0f4a32", "#a8ee5c", "#eaffd0", "Gimlets", "Mr Dafoe", 40, -8, "bubbles"],
+  "nfl-1": ["#14401f", "#ef7b2a", "#ffffff", "Inchworms", "Lobster", 26, -6, "worm"],
+  "nfl-2": ["#1f5a2c", "#f0c23c", "#fff3bf", "KOMODOS", "Bangers", 34, -4, "scales"],
+  "nfl-3": ["#1a0d2e", "#a45cff", "#eadbff", "Iguanas", "Yellowtail", 38, -9, "scales"],
+  "nfl-4": ["#17323d", "#d9b27a", "#ffe9c7", "Long D.", "Limelight", 27, 0, "pin"],
+  "nfl-5": ["#e0761c", "#1a1410", "#1a1410", "Tigers", "Yellowtail", 48, -9, "tiger"],
+  "nfl-6": ["#c99a4e", "#0f4a4a", "#0f3a3a", "Sand Eaters", "Rye", 17.5, 0, "dunes"],
+  "nfl-7": ["#0f3f73", "#9fdcff", "#ffffff", "FROZEN", "Bungee", 28, 0, "ice"],
+  "nfl-8": ["#ffffff", "#c8202f", "#1d6b3a", "Llamas", "Pacifico", 36, -6, "zig"],
+  "nfl-9": ["#0f7fc0", "#101820", "#ffffff", "Chuba", "Mr Dafoe", 43, -8, "rays"],
+  "nfl-10": ["#5a7488", "#e8985e", "#ffffff", "Pog", "Pacifico", 48, -6, "waves"],
+  "mlb-1": ["#f5f1e6", "#142a5c", "#142a5c", "Admirals", "Yellowtail", 34, -9, "pin"],
+  "mlb-2": ["#12100c", "#e2b03a", "#ffd86b", "Sardines", "Mr Dafoe", 31, -8, "scales"],
+  "mlb-3": ["#7a4a24", "#f2d3a0", "#ffe9c7", "Tung Tung", "Lobster", 26, -6, "wood"],
+  "mlb-4": ["#160b26", "#9a4dff", "#d7ff5c", "BCLs", "Creepster", 48, -4, "burst"],
+  "mlb-5": ["#b3202a", "#f3cf7a", "#ffe9a8", "Ling Ding", "Yellowtail", 30, -9, "pin"],
+  "mlb-6": ["#dff2ff", "#12407a", "#12407a", "Frozen", "Yellowtail", 40, -9, "peaks"]
+};
+const UPAT = (k, a) => {
+  const R = (n, f) => Array.from({length: n}, (_, i) => f(i)).join(""), st = (d, w, o) => `<path d="${d}" stroke="${a}" stroke-width="${w}" stroke-opacity="${o}" fill="none"/>`;
+  switch (k) {
+    case "ice": return `<path d="M0 250 V206 ${R(12, i => `L${i * 20 + 10} ${[172, 192, 160, 186][i % 4]} L${i * 20 + 20} 208`)} V250Z" fill="${a}" fill-opacity=".34"/>`;
+    case "rays": return R(18, i => { const q = i * Math.PI / 9; return st(`M110 235 L${110 + 320 * Math.cos(q)} ${235 + 320 * Math.sin(q)}`, 9, .16); });
+    case "waves": return R(6, j => st(`M-10 ${150 + j * 17} ${R(8, i => `q8 -13 16 0 t16 0`)}`, 4, .3));
+    case "bricks": return R(16, j => st(`M0 ${j * 16} H220 ${R(9, i => `M${i * 28 + (j % 2) * 14} ${j * 16} v16`)}`, 1.6, .55));
+    case "burst": return R(12, i => { const q = i * Math.PI / 6; return `<path d="M110 150 L${110 + 260 * Math.cos(q)} ${150 + 260 * Math.sin(q)} L${110 + 260 * Math.cos(q + .26)} ${150 + 260 * Math.sin(q + .26)}Z" fill="${a}" fill-opacity=".15"/>`; });
+    case "camo": return R(26, i => `<ellipse cx="${(i * 67) % 220}" cy="${(i * 43) % 250}" rx="${17 + i % 4 * 5}" ry="${8 + i % 3 * 4}" transform="rotate(${i * 37 % 60 - 30} ${(i * 67) % 220} ${(i * 43) % 250})" fill="${["#2c3518", "#7d8a48", "#3a2f1a"][i % 3]}" fill-opacity=".75"/>`);
+    case "dots": return R(130, i => `<circle cx="${(i % 11) * 21 + (Math.floor(i / 11) % 2) * 10}" cy="${Math.floor(i / 11) * 21 + 6}" r="3" fill="${a}" fill-opacity=".28"/>`);
+    case "pin": return R(16, i => st(`M${i * 14 + 5} 0 V250`, 1.5, .5));
+    case "stars": return R(60, i => `<circle cx="${(i * 83) % 220}" cy="${(i * i * 31 + i * 17) % 250}" r="${.7 + i % 3 * .6}" fill="#fff" fill-opacity=".8"/>`);
+    case "bubbles": return R(30, i => `<circle cx="${(i * 71) % 220}" cy="${250 - (i * 29) % 150}" r="${3 + i % 4 * 2}" stroke="${a}" stroke-opacity=".45" stroke-width="1.6" fill="none"/>`);
+    case "worm": return R(3, j => st(`M-10 ${205 + j * 17} ${R(6, i => `q10 -20 20 0 t20 0`)}`, 6, .3));
+    case "scales": return R(15, j => st(R(14, i => `M${i * 18 - 9 + (j % 2) * 9} ${j * 17} a9 11 0 0 0 18 0`), 1.6, .4));
+    case "tiger": return R(9, i => `<path d="M0 ${70 + i * 21} Q34 ${72 + i * 21} ${64 - i % 2 * 14} ${84 + i * 21} Q30 ${82 + i * 21} 0 ${82 + i * 21}Z M220 ${70 + i * 21} Q186 ${72 + i * 21} ${156 + i % 2 * 14} ${84 + i * 21} Q190 ${82 + i * 21} 220 ${82 + i * 21}Z" fill="${a}"/>`);
+    case "dunes": return `<path d="M0 185 Q60 150 120 188 T220 176 V250 H0Z" fill="${a}" fill-opacity=".28"/><path d="M0 214 Q70 186 130 214 T220 204 V250 H0Z" fill="${a}" fill-opacity=".4"/>`;
+    case "zig": return R(3, j => `<path d="M-6 ${206 + j * 14} ${R(13, i => `l9 -9 l9 9`)}" stroke="${["#c8202f", "#1d6b3a", "#e8b93c"][j]}" stroke-width="5" fill="none"/>`);
+    case "wood": return R(13, i => st(`M${i * 18} 0 Q${i * 18 + (i % 2 ? 11 : -9)} 125 ${i * 18 + 3} 250`, 2.2, .3));
+    case "peaks": return `<path d="M20 250 L70 178 L92 208 L118 160 L148 206 L166 184 L206 250Z" fill="${a}" fill-opacity=".2"/>`;
+  }
+  return "";
+};
+let UID = 0;
+function jersey(sp, t, num) {
+  const [c, a, ink, word, font, size, slant, pat] = UNI[`${sp}-${t}`] || ["#2a1068", "#d9ccff", "#fff", "JRMN", "Yellowtail", 48, -9, "pin"], id = "pj" + ++UID;
+  const body = sp === "nba" ? "M62 14 Q66 62 34 82 L34 232 Q110 246 186 232 L186 82 Q154 62 158 14 L138 14 Q110 56 82 14Z"
+    : sp === "nfl" ? "M74 16 L36 28 Q14 40 4 92 L42 106 L46 90 L44 232 Q110 246 176 232 L174 90 L178 106 L216 92 Q206 40 184 28 L146 16 Q110 46 74 16Z"
+    : "M78 16 L40 28 Q20 38 2 98 L42 116 L48 98 L46 232 Q110 246 174 232 L172 98 L178 116 L218 98 Q200 38 180 28 L142 16 L110 58Z";
+  const neck = sp === "nba" ? "M82 14 Q110 56 138 14" : sp === "nfl" ? "M74 16 Q110 46 146 16" : "M78 16 L110 58 L142 16";
+  const txt = (x, y, f, s, v, e) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${f}" font-size="${s}" fill="${ink}" stroke="${c}" stroke-width="${e}" stroke-linejoin="round" paint-order="stroke">${esc(v)}</text>`;
+  return `<svg class="pj" viewBox="0 0 220 250" role="img" aria-label="${esc(word)} jersey${num != null ? ", number " + esc(num) : ""}"><defs><clipPath id="${id}c"><path d="${body}"/></clipPath><linearGradient id="${id}s" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".3" stop-color="#fff" stop-opacity=".1"/><stop offset=".72" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>
+   <path d="${body}" fill="${c}"/><g clip-path="url(#${id}c)">${UPAT(pat, a)}${sp === "mlb" ? `<path d="M110 56 V250" stroke="${a}" stroke-width="2.5"/>` : ""}<path d="M0 230 Q110 244 220 230" stroke="${a}" stroke-width="6" fill="none"/><path d="${neck}" stroke="${a}" stroke-width="15" fill="none"/><path d="${neck}" stroke="${c}" stroke-width="8.5" fill="none"/><rect width="220" height="250" fill="url(#${id}s)"/></g>
+   <path d="${body}" fill="none" stroke="${a}" stroke-width="4.5" stroke-linejoin="round"/>
+   <g transform="rotate(${slant} 110 106)">${txt(110, 116, font, size, word, 7)}${slant < -7 ? `<path d="M64 128 Q112 119 160 125 Q112 125 64 128Z" fill="${ink}" stroke="${ink}" stroke-width="1.5"/>` : ""}</g>
+   ${num != null ? txt(110, 206, "Anton", 74, num, 8) : ""}</svg>`;
+}
+const ACI = {fmvp: "★", champ: "🏆", mvp: "1st", pos: "◆", week: "WK", rec: "▲", pick: "①"};
+// The Claude artifact holds the photos in 48 packs (data/photos-NN.json) instead of single files; the website never needs this.
+const PACKS = {};
+window.packPhoto = (img, key, n) => {
+  img.onerror = () => { const b = img.closest(".pshot"); if (b) { b.parentElement.classList.remove("photo"); b.remove(); } };
+  const f = `data/photos-${String(n).padStart(2, "0")}.json`;
+  (PACKS[f] = PACKS[f] || fetch(f).then(r => { if (!r.ok) throw 0; return r.json(); })).then(j => { if (!j[key]) throw 0; img.src = "data:image/webp;base64," + j[key]; }).catch(() => img.onerror());
+};
+function playerPage(sp, pid) {
+  const key = "prof_" + sp;
+  if (!DB[key]) {
+    fetch(`data/profiles-${sp}.json`, {cache: "no-cache"}).then(r => r.json()).then(j => { DB[key] = j; route.keep = true; route(); });
+    return `<section class="hero band"><div class="wrap"><h1>Loading profile</h1></div></section>`;
+  }
+  const p = DB[key][pid]; if (!p) return `<div class="wrap band"><h2>Player not found</h2></div>`;
+  const D = L(sp), cur = p.st.length && !p.st[p.st.length - 1].to ? p.st[p.st.length - 1] : null, lastT = cur ? cur.t : p.st.length ? p.st[p.st.length - 1].t : null;
+  const seas = D.seasons, all = seas.flatMap(s => (p.g?.[s] || []).map(g => ({s, w: g[0], fp: g[1], k: g[2]})));
+  const mine = all.filter(g => g.k != null), sum = a => a.reduce((x, g) => x + g.fp, 0), avg = a => a.length ? sum(a) / a.length : null;
+  const best = a => a.length ? Math.max(...a.map(g => g.fp)) : null;
+  const starts = (s, t) => (p.sw || []).filter(x => x[0] === s && (t == null || x[2] === t)).length;
+  const first = p.st[0], tms = [...new Set(p.st.map(x => x.t))];
+  // --- season table: one line per team that season, with each move drawn between the lines
+  const move = x => {
+    const what = x.how === "trade" ? "Traded" : x.how === "draft" ? "" : x.how === "waiver" ? "Claimed on waivers" : x.how === "commissioner" ? "Moved by the commissioner" : "Signed as a free agent";
+    if (x.how === "draft") return `<tr class="mv"><td colspan="7"><div class="mvb"><span class="mvi d">D</span><div><b>${esc(x.pick[0])}, ${ord(x.pick[2])} overall</b><small>${dstr(x.from)} · round ${x.pick[1]}</small></div><span class="mvt">${logo(sp, x.t)}<span>${tname(sp, x.t)}</span></span></div></td></tr>`;
+    const tr = x.how === "trade";
+    return `<tr class="mv"><td colspan="7"><div class="mvb"><span class="mvi ${tr ? "t" : ""}">${tr ? "⇄" : "+"}</span><div><b>${what}${x.bid ? ` for $${x.bid}` : ""}</b><small>${dstr(x.from)}${tr && x.for?.length ? ` · for ${esc(x.for.join(", "))}` : ""}${tr && x.with?.length ? ` · arrived with ${esc(x.with.join(", "))}` : ""}</small></div><span class="mvt">${tr && x.prev ? `${logo(sp, x.prev)}<span>${tname(sp, x.prev)}</span><i>→</i>` : ""}${logo(sp, x.t)}<span>${tname(sp, x.t)}</span></span></div></td></tr>`;
+  };
+  const drop = x => `<tr class="mv"><td colspan="7"><div class="mvb"><span class="mvi x">–</span><div><b>${x.end === "gap" ? "Left the team" : "Dropped"}</b><small>${x.end === "gap" ? "Date not in the saved ESPN files" : dstr(x.to)}</small></div><span class="mvt">${logo(sp, x.t)}<span>${tname(sp, x.t)}</span></span></div></td></tr>`;
+  const cell = (s, t, g, lab, st) => `<td class="num yr">${lab}</td><td>${t ? tlink(sp, t) : `<span class="dim">Not on a team</span>`}</td><td class="r">${g.length}</td><td class="r"><b>${g.length ? f1(avg(g)) : "–"}</b></td><td class="r">${g.length ? f1(best(g)) : "–"}</td><td class="r">${g.length ? f1(sum(g)) : "–"}</td><td class="r">${st}</td>`;
+  let body = "";
+  if (sp === "mlb") {
+    const l = p.tot;
+    p.st.forEach((x, i) => { body += move(x) + `<tr><td class="num yr">2026</td><td>${tlink(sp, x.t)}</td><td class="r dim" colspan="5">${dstr(x.from)} to ${x.to ? (x.end === "gap" ? "later that season" : dstr(x.to)) : "season's end"}</td></tr>`; if (x.to && x.end !== "trade") body += drop(x); });
+    body += `<tr class="tot"><td class="num yr">2026</td><td><b>Season total</b></td><td class="r">${l.gp}</td><td class="r"><b>${f1(l.avg)}</b></td><td class="r">–</td><td class="r">${f1(l.tot)}</td><td class="r">–</td></tr>`;
+  } else {
+    let shown = 0;
+    seas.forEach((s, si) => {
+      const g = all.filter(x => x.s === s), used = [...new Set(g.map(x => x.k))];
+      const seq = []; g.forEach(x => { const q = seq[seq.length - 1]; if (q && q.k === x.k) q.g.push(x); else seq.push({k: x.k, g: [x]}); });
+      const stS = p.st.map((x, i) => ({x, i})).filter(o => o.x.s === s && o.i >= shown);
+      let html = "", n = 0;
+      const upto = k => { while (shown <= k && shown < p.st.length) { const x = p.st[shown], pv = p.st[shown - 1]; if (pv && pv.end === "drop") html += drop(pv); html += move(x); shown++; } };
+      seq.forEach(q => {
+        if (q.k != null) upto(q.k);
+        html += `<tr>${cell(s, q.k == null ? null : p.st[q.k].t, q.g, s, q.k == null ? "–" : starts(s, p.st[q.k].t))}</tr>`; n++;
+      });
+      stS.forEach(o => upto(o.i));
+      if (n > 1) html += `<tr class="tot">${cell(s, null, g, s, starts(s)).replace(/<span class="dim">Not on a team<\/span>/, `<b>${s} total</b>`)}</tr>`;
+      body += html;
+    });
+    const z = p.st[p.st.length - 1]; if (z && z.end === "drop") body += drop(z);
+  }
+  // --- every game, shaded by the team he played for
+  after(() => {
+    const el = $("#pgames"); if (!el) return;
+    const W = Math.max(320, el.clientWidth), H = 250, m = {l: 34, r: 8, t: 46, b: 26}, n = all.length, bw = (W - m.l - m.r) / n, mx = Math.max(...all.map(g => g.fp), 10) * 1.08;
+    const Y = v => m.t + (H - m.t - m.b) * (1 - Math.max(0, v) / mx), stepY = mx > 45 ? 20 : 10;
+    const seg = []; all.forEach((g, i) => { const q = seg[seg.length - 1]; if (q && q.k === g.k && q.s === g.s) q.b = i; else seg.push({k: g.k, s: g.s, a: i, b: i}); });
+    const X = i => m.l + i * bw; let o = "";
+    for (let v = 0; v <= mx; v += stepY) o += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+    seg.forEach((q, j) => {
+      const t = q.k == null ? null : p.st[q.k].t, w = X(q.b + 1) - X(q.a), L_ = t && team(sp, t).logo;
+      if (j) o += `<line x1="${X(q.a)}" x2="${X(q.a)}" y1="8" y2="${H - m.b + 4}" stroke="${seg[j - 1].s !== q.s ? "var(--dim)" : "var(--acc)"}" stroke-width="1.5" stroke-dasharray="${seg[j - 1].s !== q.s ? "2 4" : "0"}"/>`;
+      if (w > 34 && L_) o += `<image href="${esc(L_)}" x="${X(q.a) + 6}" y="8" width="26" height="26" style="clip-path:circle(50%)"/>`;
+      if (t && w > 48 + team(sp, t).name.length * 9) o += `<text x="${X(q.a) + 38}" y="25" style="font-weight:700;fill:var(--ink)">${tname(sp, t)}</text>`;
+      for (let i = q.a; i <= q.b; i++) { const g = all[i]; o += `<rect data-tip="<b>${f1(g.fp)} points</b>${g.s} week ${g.w}${t ? `<br>${esc(team(sp, t).name)}` : ""}" x="${X(i) + bw * .12}" y="${Y(g.fp)}" width="${Math.max(1, bw * .76)}" height="${Math.max(1, Y(0) - Y(g.fp))}" rx="${Math.min(2, bw / 4)}" fill="${t ? (q.k % 2 ? "var(--s4)" : "var(--hi)") : "var(--mute)"}"/>`; }
+    });
+    seas.forEach(s => { const i = all.findIndex(g => g.s === s), c = all.filter(g => g.s === s).length; if (c) o += `<text x="${X(i + c / 2)}" y="${H - 6}" text-anchor="middle" style="font-weight:700">${s}</text>`; });
+    el.innerHTML = `<svg class="ch" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Fantasy points in every game">${o}</svg>`;
+  });
+  const tile = (n, l, s) => `<div class="tile"><div class="num">${n}</div><div class="lab">${l}</div>${s ? `<div class="small" style="opacity:.85">${s}</div>` : ""}</div>`;
+  const cs = curSeason(sp), cg = all.filter(g => g.s === cs), rk = p.rk?.[cs];
+  const tiles = sp === "mlb" ? [tile(f1(p.tot.tot), "Points in 2026", rk ? `${ord(rk[0])} overall` : ""), tile(f1(p.tot.avg), "Per game", `${p.tot.gp} games`), rk ? tile(`${esc(rk[2])}${rk[1]}`, "Position rank", "by total points") : "", tile(tms.length, tms.length === 1 ? "Fantasy team" : "Fantasy teams")]
+    : [tile(cg.length ? f1(avg(cg)) : "–", `Per game in ${cs}`, rk ? `${esc(rk[2])}${rk[1]} · ${ord(rk[0])} overall` : ""), tile(all.length ? f1(avg(all)) : "–", "Per game since 2025", `${all.length} games`), tile(mine.length ? f1(best(mine)) : "–", "Best game", (b => b ? `${b.s} week ${b.w}` : "")(mine.reduce((a, g) => !a || g.fp > a.fp ? g : a, null))), tile(p.wl[0] + p.wl[1] + p.wl[2] ? rec(p.wl[0], p.wl[1], p.wl[2]) : "–", "Record when started", `${p.wl[0] + p.wl[1] + p.wl[2]} starts`)];
+  return `<section class="hero band">${ART(sp)}<div class="wrap phead ${p.pic ? "photo" : ""}">${p.pic ? `<div class="pshot">${lastT && team(sp, lastT).logo ? `<img class="plogo" src="${esc(team(sp, lastT).logo)}" alt="">` : ""}<img class="pface" src="img/players/${sp}-${esc(pid)}.webp?v=${esc(p.pic)}" alt="${esc(p.n)}" onerror="packPhoto(this, '${sp}-${esc(pid)}', ${+pid % 48})"></div>` : ""}<div class="puni">${jersey(sp, lastT, p.num)}</div><div class="pinfo">
+    <p class="kick">${[p.pos, p.tm, p.age ? "Age " + p.age : "", p.exp != null && sp !== "mlb" ? (p.exp ? `${ord(p.exp + 1)} season` : "Rookie") : ""].filter(Boolean).map(esc).join(" · ")}</p>
+    <h1>${esc(p.n)}</h1>
+    <div class="pills">${cur ? `<a class="pill pteam" href="#${sp}-team-${esc(cur.t)}">${logo(sp, cur.t)} ${tname(sp, cur.t)}</a>` : `<span class="pill">Free agent</span>`}${p.inj ? `<span class="pill">${esc(p.inj)}</span>` : ""}${first?.pick ? `<span class="pill">${esc(first.pick[0])}: ${ord(first.pick[2])} overall</span>` : ""}<span class="pill">${tms.length} JRMN team${tms.length === 1 ? "" : "s"}</span></div>
+    ${p.pos === "DEF" && !all.length ? `<p class="lead" style="margin-top:18px">Team defenses have no game log here, so this page shows only who has owned them.</p>` : `<div class="tiles" style="margin-top:18px">${tiles.join("")}</div>`}</div></div></section>
+  ${p.ac.length ? `<section class="band alt"><div class="wrap"><div class="sec-h"><h2>Accolades</h2></div><div class="acs">${p.ac.map(a => `<div class="ac ${a[0]}"><span class="aci" aria-hidden="true">${a[0] === "champ" ? realTrophy(sp, 46) : ACI[a[0]]}</span><div><b>${esc(a[2])}</b><small>${a[1] ? esc(a[1]) + " · " : ""}${esc(a[3])}</small></div></div>`).join("")}</div></div></section>` : ""}
+  <section class="band"><div class="wrap"><div class="sec-h"><h2>Season history</h2><p>Every JRMN team, with each move shown where it happened.</p></div>
+   <div class="scroll"><table class="ph ${sp}"><thead><tr><th>Season</th><th>Fantasy team</th><th class="r">Games</th><th class="r">Per game</th><th class="r">Best</th><th class="r">Total</th><th class="r">Starts</th></tr></thead><tbody>${body}</tbody></table></div></div></section>
+  ${all.length ? `<section class="band alt"><div class="wrap"><div class="sec-h"><h2>Every game</h2><p>Fantasy points per game. A solid line marks a new team, a dotted line a new season.</p></div><div id="pgames"></div></div></section>` : ""}`;
 }
 
 // ---------- teams ----------
@@ -1474,7 +1630,7 @@ function teamPage(sp, t) {
   </div></section>
   <section class="band"><div class="wrap">
    <div class="sec-h"><h2>Roster</h2><p>${esc(s)} fantasy points per game. ${ming} games to be judged.</p></div>
-   <div class="scroll"><table><thead><tr><th>Player</th><th>Pos</th><th class="r">Age</th><th class="r">Games</th><th class="r">Per game</th><th class="r">Best</th></tr></thead><tbody>${roster.map(p => { const c = p.l?.[s] || {gp: 0}; return `<tr><td class="name"><b>${esc(p.n)}</b>${p.inj ? ` <span class="tag inj">${esc(p.inj)}</span>` : ""}</td><td>${esc(p.pos)}</td><td class="r">${p.age || "–"}</td><td class="r">${c.gp}</td><td class="r"><b>${c.gp >= ming ? f1(c.avg) : c.gp ? "Too soon" : "–"}</b></td><td class="r">${c.gp && c.best != null ? f1(c.best) : "–"}</td></tr>`; }).join("")}</tbody></table></div>
+   <div class="scroll"><table><thead><tr><th>Player</th><th>Pos</th><th class="r">Age</th><th class="r">Games</th><th class="r">Per game</th><th class="r">Best</th></tr></thead><tbody>${roster.map(p => { const c = p.l?.[s] || {gp: 0}; return `<tr><td class="name"><a class="plink" href="#${sp}-player-${esc(p.pid)}"><b>${esc(p.n)}</b></a>${p.inj ? ` <span class="tag inj">${esc(p.inj)}</span>` : ""}</td><td>${esc(p.pos)}</td><td class="r">${p.age || "–"}</td><td class="r">${c.gp}</td><td class="r"><b>${c.gp >= ming ? f1(c.avg) : c.gp ? "Too soon" : "–"}</b></td><td class="r">${c.gp && c.best != null ? f1(c.best) : "–"}</td></tr>`; }).join("")}</tbody></table></div>
   </div></section>
   ${D.trades.length ? `<section class="band alt"><div class="wrap">
    <div class="sec-h"><h2>Trades</h2><p>${tr.length} deal${tr.length === 1 ? "" : "s"}.</p></div>

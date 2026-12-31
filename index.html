@@ -26,7 +26,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://shnis.github.io/jrmn/img/og.jpg">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Cinzel:wght@600;700;800&family=Archivo+Black&family=Mr+Dafoe&family=Bodoni+Moda:wght@700&family=Yellowtail&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Pacifico&family=Bangers&family=Black+Ops+One&family=Lobster&family=Rye&family=Audiowide&family=Metamorphous&family=Limelight&family=Bungee&family=Creepster&family=Cinzel:wght@600;700;800&family=Archivo+Black&family=Mr+Dafoe&family=Bodoni+Moda:wght@700&family=Yellowtail&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,800&display=swap">
 <style>
 :root{color-scheme:light dark;
  --bg:light-dark(#ffffff,#0c0913);--bg2:light-dark(#f4f0ff,#151021);--ink:light-dark(#140d24,#f1ecff);--dim:light-dark(#5d5675,#a99fc6);
@@ -378,6 +378,30 @@ footer a{color:#fff}
 #backbtn:hover{background:var(--lane)}
 #backbtn:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
 
+/* player profiles */
+.phead{display:grid;grid-template-columns:230px 1fr;gap:clamp(20px,4vw,48px);align-items:center}
+.phead.photo{grid-template-columns:minmax(280px,390px) 1fr 200px}.phead.photo .puni{order:3}
+.pface{position:relative;display:block;width:100%;max-height:350px;object-fit:contain;object-position:bottom}
+.phead.photo .tiles{grid-template-columns:1fr 1fr;max-width:560px}
+.pshot{position:relative;display:grid;justify-items:center;align-self:end;margin-bottom:calc(-1*clamp(24px,4vw,52px))}
+.plogo{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(300px,96%);aspect-ratio:1;border-radius:50%;object-fit:cover;opacity:.45}
+.pj{width:100%;filter:drop-shadow(0 16px 18px rgba(0,0,0,.4))}
+.pteam{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.plink{text-decoration:none}.plink:hover{text-decoration:underline}
+.acs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
+.ac{display:flex;gap:14px;align-items:center;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;min-height:82px}
+.ac small,.mvb small{display:block;color:var(--dim);font-size:14px}
+.aci{flex:0 0 46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:21px;background:var(--s2);color:var(--hi)}
+.ac.champ .aci{background:none;height:auto}.ac.champ .aci svg{width:46px;height:auto;display:block}
+.ac.champ,.ac.fmvp,.ac.mvp{border-color:#d3a13b;background:linear-gradient(100deg,light-dark(#fff6dc,#2c2210),var(--bg) 70%)}
+.ac.fmvp .aci,.ac.mvp .aci{background:linear-gradient(#ffe7a0,#c8922e);color:#3d2705}
+table.ph{min-width:720px}.ph.mlb th:nth-child(5),.ph.mlb .tot td:nth-child(5),.ph.mlb th:nth-child(7),.ph.mlb .tot td:nth-child(7){color:transparent}.ph tr.mv td,.mvb *{white-space:normal}.ac.week .aci,.ac.mvp .aci{font:400 18px Anton,Impact,sans-serif}.phead .pills{margin-top:12px}.ph .yr{font-size:18px}.ph .tot td{border-top:2px solid var(--hi);background:var(--bg2)}
+.ph tr.mv td{padding:6px 0;border:0;background:none}
+.mvb{display:flex;align-items:center;gap:12px;background:var(--bg2);border-radius:8px;padding:9px 14px}
+.mvb>div{flex:1}.mvi{flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--mute);color:var(--ink)}
+.mvi.t{background:var(--acc);color:#fff}.mvi.d{background:var(--lane);color:#fff}
+.mvt{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}.mvt i{font-style:normal;font-weight:800;color:var(--acc);font-size:20px}
+@media(max-width:640px){.phead.photo{grid-template-columns:1.5fr 1fr!important;gap:14px}.pinfo{grid-column:1/-1;order:4}.pshot{border-bottom:3px solid var(--chalk);margin:0}.pface{max-height:230px}.puni{align-self:center;order:2}.puni .pj{width:100%;max-width:150px}.phead:not(.photo) .puni{order:0}.plogo{width:min(210px,100%)}.phead{grid-template-columns:1fr}.phead .tiles{grid-template-columns:1fr 1fr;gap:10px}.phead .tile{padding:12px}.phead .tile .num{font-size:32px}.ph th,.ph td{padding-inline:6px}.ph .r{white-space:nowrap}.ph .tm span{white-space:normal}.pj{width:150px;margin:0 auto}table.ph{min-width:0;font-size:14px}.ph th:nth-child(5),.ph td:nth-child(5):not([colspan]),.ph th:nth-child(6),.ph td:nth-child(6),.ph th:nth-child(7),.ph td:nth-child(7){display:none}.mvb{flex-wrap:wrap}.mvb>div{flex:1 1 70%}.mvt{font-size:14px;padding-left:42px;flex-wrap:wrap}}
 /* championship banners: a wood wall with brass lamps */
 .rafters{position:relative;overflow:hidden;color:#fff;padding:34px 0 120px;background:
  radial-gradient(ellipse 70% 60% at 50% 20%,rgba(255,196,110,.2),transparent 70%),
@@ -484,6 +508,6 @@ nav.main.ef-l.ef-r,.sub nav.ef-l.ef-r,.seg.ef-l.ef-r,.scroll.ef-l.ef-r{-webkit-m
  <p id="gen"></p>
 </div></footer>
 <div id="tip" role="status" aria-live="polite"></div>
-<script src="app.js?v=20261230-1"></script>
+<script src="app.js?v=20261231-1"></script>
 </body>
 </html>
