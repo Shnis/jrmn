@@ -485,6 +485,48 @@ nav.main.ef-l.ef-r,.sub nav.ef-l.ef-r,.seg.ef-l.ef-r,.scroll.ef-l.ef-r{-webkit-m
  .led-tag{flex:none}
  .pklink,.linkish,a.who,a.maker{padding-block:8px;margin-block:-8px;display:inline-block}
 }
+/* search */
+#sbtn{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff}#sbtn:hover{background:#fff;color:var(--deep)}
+#search{width:min(600px,calc(100vw - 24px));margin:min(12vh,90px) auto auto;padding:16px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);box-shadow:0 24px 70px rgba(12,5,35,.5)}
+#search::backdrop{background:rgba(18,8,48,.6)}
+.srow{display:flex;gap:10px}.srow input{flex:1}.srow button{border:0;background:none;font-weight:700;min-height:44px;padding:0 8px}
+#search .hits{max-height:min(56dvh,480px);overflow:auto;margin-top:10px}
+.hits{list-style:none;margin:0;padding:0}.hits[hidden]{display:none}
+.hits li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:center;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--ink)}
+.hits li.none{display:block;cursor:default;color:var(--dim)}
+.hits li[aria-selected=true],.hits li[data-i]:hover{background:var(--s1)}
+.hits small{display:block;color:var(--dim);font-size:13px}.hits b{display:block;line-height:1.25}
+/* playoff odds */
+.podds td small{display:block;font-size:12px}.podds .name small{padding-left:36px}
+.odw{display:grid;grid-template-columns:minmax(70px,1fr) 52px 38px;gap:10px;align-items:center;min-width:180px}
+.odb{height:14px;border-radius:4px;background:var(--rule);overflow:hidden}.odb i{display:block;height:100%;background:var(--hi);border-radius:4px}
+.odw .num{font-size:20px;text-align:right}.odw small.up{color:var(--win);font-weight:700}.odw small.dn{color:var(--loss);font-weight:700}
+.how{font-size:14px;color:var(--dim)}.how summary{cursor:pointer;font-weight:600;padding:8px 0;width:max-content;max-width:100%;list-style:revert;display:list-item}.how summary:after{content:none!important}.how p{margin:0 0 6px;max-width:80ch}
+/* compare */
+.hero h1.cmp-t{max-width:none;font-size:clamp(26px,4.4vw,44px)}
+.cmp-top{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,4vw,60px);margin-top:18px}
+.cmp-p{display:grid;gap:6px;align-content:start}.cmp-p label{color:var(--chalk)}.cmp-p p{margin:0;color:var(--chalk)}
+.cmp-q{position:relative}.cmp-q input{width:100%}.cmp-q .hits{position:absolute;z-index:9;left:0;right:0;top:calc(100% + 4px);max-height:300px;overflow:auto;background:var(--bg);border-radius:10px;box-shadow:0 14px 40px rgba(12,5,35,.45);padding:6px}
+.hero:has(.cmp-top){overflow:visible}.hero:has(.cmp-top) .court{display:none}
+.cmp-f{position:relative;height:clamp(130px,20vw,230px);display:grid;justify-items:center;align-items:end;overflow:hidden;border-bottom:3px solid var(--chalk)}
+.cmp-f .pface{width:auto;max-width:100%;height:100%;max-height:none}.cmp-f .plogo{width:auto;height:96%}
+.cmp-n{font:400 clamp(18px,2.6vw,28px)/1.1 "Archivo Black",sans-serif;color:#fff}
+.cmp{max-width:820px}.cmp-s{font-size:18px;text-align:center;margin-bottom:14px}
+.cmp-r{display:grid;grid-template-columns:1fr minmax(130px,1.1fr) 1fr;gap:10px;align-items:center;text-align:center;border-top:1px solid var(--rule);padding:9px 0}
+.cmp-r span{font-weight:600;line-height:1.25}.cmp-r small{display:block;font-weight:400;font-size:13px;color:var(--dim)}
+.cmp-r .num{font-size:26px;line-height:1.2;color:var(--dim);justify-self:center;padding:2px 14px;border-radius:6px}.cmp-r .num.w{background:var(--lane);color:#fff}
+.cmp-h{list-style:none;margin:0;padding:0}.cmp-h li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--rule)}.cmp-h small{display:block;color:var(--dim);font-size:14px}
+/* season recap */
+.rpod{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:14px}
+.pod{display:flex;align-items:center;gap:14px;padding:16px;text-decoration:none;border:1px solid var(--rule);border-radius:12px}.pod.p0{background:var(--deep);color:#fff;border-color:var(--deep)}
+.pod small{display:block;font-size:13px;color:var(--dim)}.pod.p0 small{color:var(--chalk)}.pod b{display:block;font-size:18px;line-height:1.2}.pod.p0 b{font:400 23px/1.1 "Archivo Black",sans-serif}
+.rc-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+@media(max-width:1000px){.rc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.rpod{grid-template-columns:1fr}}
+@media(max-width:640px){.rc-tiles{gap:10px}.rc-tiles .rtile{padding:12px}.rc-tiles .rt-big{font-size:34px}}
+.rc-call{padding:14px 0;border-bottom:1px solid var(--rule)}.rc-call small,.rc-call b,.rc-call span{display:block}.rc-call small{color:var(--dim);font-weight:700}.rc-call b{font-size:20px}
+.rspot-w{padding-bottom:0}.rspot{display:flex;align-items:center;gap:18px;padding:16px 22px;border-radius:12px;background:var(--deep);color:#fff;text-decoration:none}.rspot small,.rspot b,.rspot em{display:block}.rspot small{color:var(--chalk);font-size:14px}.rspot b{font:400 clamp(19px,2.6vw,28px)/1.12 "Archivo Black",sans-serif}.rspot em{font-style:normal;font-weight:700;margin-top:4px}.rspot:hover em{text-decoration:underline}
+.rtile .rt-tm b,.hits b,.pod b{overflow-wrap:anywhere}
+@media(max-width:640px){header .top{position:relative}#sbtn{position:absolute;right:max(12px,4vw);top:2px;width:40px;height:40px}.podds .odb{display:none}.odw{grid-template-columns:50px 32px;min-width:0;gap:6px}.podds td,.podds th{padding-inline:6px}.cmp-q .hits li{grid-template-columns:minmax(0,1fr)}.cmp-q .hits .logo{display:none}.rspot{padding:14px;gap:12px}}
 </style>
 </head>
 <body>
@@ -506,6 +548,7 @@ nav.main.ef-l.ef-r,.sub nav.ef-l.ef-r,.seg.ef-l.ef-r,.scroll.ef-l.ef-r{-webkit-m
    <a href="#owners" data-s="owners">Owners</a>
    <a href="#games" data-s="games">Games</a>
   </nav>
+  <button type="button" id="sbtn" aria-label="Search the site"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
  </div>
  <div class="sub"><div class="wrap"><nav id="subnav" aria-label="Pages"></nav></div></div>
  <div id="miniled" aria-label="Scoreboard ticker"></div>
@@ -516,6 +559,6 @@ nav.main.ef-l.ef-r,.sub nav.ef-l.ef-r,.seg.ef-l.ef-r,.scroll.ef-l.ef-r{-webkit-m
  <p id="gen"></p>
 </div></footer>
 <div id="tip" role="status" aria-live="polite"></div>
-<script src="app.js?v=20261231-8"></script>
+<script src="app.js?v=20261231-9"></script>
 </body>
 </html>
