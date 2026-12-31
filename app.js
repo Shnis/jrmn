@@ -192,10 +192,13 @@ function route() {
   const h = (location.hash || "#home").slice(1) || "home";
   const isRerender = route.keep;
   if (!isRerender) {
+    // the browser's own Back lands on an entry we have marked before: treat it like the site's Back button
+    if (!route.back && history.state?.jrmn && NAVSTACK.length > 1 && NAVSTACK[NAVSTACK.length - 2].h === h) { NAVSTACK.pop(); route.back = NAVSTACK[NAVSTACK.length - 1]; }
+    history.replaceState({jrmn: 1}, "");
     if (route.back) { /* arriving from the back button: stack already popped */ }
     else {
       const top = NAVSTACK[NAVSTACK.length - 1];
-      if (top) top.y = scrollY;
+      if (top) { top.y = scrollY; top.open = [...document.querySelectorAll("#app details")].map((d, i) => d.open ? i : -1).filter(i => i >= 0); }
       if (!top || top.h !== h) NAVSTACK.push({h, label: ""});
       if (NAVSTACK.length > 40) NAVSTACK.shift();
     }
@@ -234,7 +237,7 @@ function route() {
   if (!bb) { bb = document.createElement("button"); bb.id = "backbtn"; bb.type = "button"; bb.onclick = goBack; document.body.appendChild(bb); }
   if (prev) { const lab = prev.label.length > 34 ? prev.label.slice(0, 32) + "…" : prev.label; bb.innerHTML = `<span class="ar" aria-hidden="true">←</span><span class="tx">Back${lab ? ` to <b>${esc(lab)}</b>` : ""}</span>`; bb.setAttribute("aria-label", `Back to ${prev.label || "previous page"}`); bb.hidden = false; }
   else bb.hidden = true;
-  if (route.back) { const y = route.back.y || 0; route.back = null; requestAnimationFrame(() => scrollTo({top: y})); }
+  if (route.back) { const y = route.back.y || 0, ds = app.querySelectorAll("details"); (route.back.open || []).forEach(i => { if (ds[i]) ds[i].open = true; }); route.back = null; requestAnimationFrame(() => scrollTo({top: y})); }
   else if (!route.keep) scrollTo({top: 0});
   route.keep = false;
   document.querySelector("header")?.classList.remove("hide");
@@ -242,6 +245,7 @@ function route() {
 }
 const after = f => (window.__after = window.__after || []).push(f);
 addEventListener("hashchange", route);
+history.scrollRestoration = "manual";
 // rerender part of a page without leaving it
 const STATE = {};
 function bindSelect(id, key, fn) {
@@ -738,16 +742,28 @@ function activity(sp) {
 }
 
 // ---------- trades ----------
+// player names that open his profile
+const plink = (sp, pid, n) => pid && L(sp).players[pid] ? `<a class="plink nmk" href="#${sp}-player-${esc(pid)}">${esc(n)}</a>` : esc(n);
+const NAMES = {};
+function linkNames(sp, html) {                                // links every full player name in ready-made text, never inside tags or other links
+  const N = NAMES[sp] = NAMES[sp] || (() => { const m = {}; Object.entries(L(sp).players).forEach(([pid, p]) => { if (p.n && p.n.includes(" ")) m[esc(p.n)] = pid; });
+    return {m, re: new RegExp("(?<![\\p{L}\\d])(" + Object.keys(m).sort((a, b) => b.length - a.length).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![\\p{L}\\d])", "gu")}; })();
+  let inA = 0;
+  return html.split(/(<(?:"[^"]*"|[^">])*>)/).map((x, i) => {
+    if (i % 2) { if (/^<a[\s>]/.test(x)) inA++; else if (/^<\/a/.test(x)) inA--; return x; }
+    return inA ? x : x.replace(N.re, n => `<a class="plink nmk" href="#${sp}-player-${N.m[n]}">${n}</a>`);
+  }).join("");
+}
 function assetLine(sp, i) {
   const unit = sp === "nba" ? "games" : "games";
   if (i.k === "faab") return `<div class="asset"><div>$${esc(i.amt)} FAAB</div><div class="v"></div></div>`;
   if (i.k === "pick") {
     const base = `${esc(i.season)} round ${i.round} pick${i.orig ? ` <span class="dim small">(${esc(team(sp, i.orig).name)})</span>` : ""}`;
     if (!i.pid) return `<div class="asset"><div>${base}<small>Not drafted yet</small></div><div class="v"></div></div>`;
-    return `<div class="asset"><div>${base}<small>Became #${i.no} ${esc(i.n)} · ${i.gp ? `${f1(i.avg)} per game over ${i.gp} ${unit}` : "no games yet"}${i.now ? " · now " + esc(team(sp, i.now).name) : ""}</small></div><div class="v">${i.gp ? f0(i.tot) : ""}</div></div>`;
+    return `<div class="asset"><div>${base}<small>Became #${i.no} ${plink(sp, i.pid, i.n)} · ${i.gp ? `${f1(i.avg)} per game over ${i.gp} ${unit}` : "no games yet"}${i.now ? " · now " + esc(team(sp, i.now).name) : ""}</small></div><div class="v">${i.gp ? f0(i.tot) : ""}</div></div>`;
   }
   const p = player(sp, i.pid);
-  return `<div class="asset"><div><b>${esc(i.n)}</b> <span class="dim small">${esc(i.pos)}</span>${p.inj ? ` <span class="tag inj"${DYN(sp) && injOutlook(sp, i.pid) ? ` data-tip="${esc(injTag(sp, i.pid))}"` : ""}>${esc(p.inj)}</span>` : ""}<small>${i.gp ? `${f1(i.avg)} per game over ${i.gp} ${unit} since` : "No games since"}${i.now && i.now !== undefined ? " · now " + esc(team(sp, i.now).name) : " · now a free agent"}</small></div><div class="v">${i.gp ? f0(i.tot) : ""}</div></div>`;
+  return `<div class="asset"><div><b>${plink(sp, i.pid, i.n)}</b> <span class="dim small">${esc(i.pos)}</span>${p.inj ? ` <span class="tag inj"${DYN(sp) && injOutlook(sp, i.pid) ? ` data-tip="${esc(injTag(sp, i.pid))}"` : ""}>${esc(p.inj)}</span>` : ""}<small>${i.gp ? `${f1(i.avg)} per game over ${i.gp} ${unit} since` : "No games since"}${i.now && i.now !== undefined ? " · now " + esc(team(sp, i.now).name) : " · now a free agent"}</small></div><div class="v">${i.gp ? f0(i.tot) : ""}</div></div>`;
 }
 // ---------- trade verdicts: the JRMN desk (per-game value, not raw totals) ----------
 const TODAY = new Date("2026-12-24T12:00:00");
@@ -1066,9 +1082,9 @@ function verdictBlock(sp, t) {
   const tone = tk && tk.v ? "win" : v.tone;
   const line = n => [...n.s.pieces.map(x => `<span class="vd-p"><b>${esc(x.i.n)}</b>${x.basis === "none" ? " no games" : ` ${f1(x.avg)}/g`}<i>${x.basis === "none" ? "" : `${x.avg - x.repl >= 0 ? "+" : "−"}${f1(Math.abs(x.avg - x.repl))} vs ${esc(x.i.pos || "")} norm`}${x.basis === "healthy" ? " · when healthy" : x.basis === "blend" ? ` · ${x.i.gp} gp, blended` : x.i.gp ? ` · ${x.i.gp} gp` : ""}${v.dyn && x.age != null ? ` · age ${Math.floor(x.age)}${x.avg ? ` · 5-yr ${x.f5 >= 1.03 ? "▲" : x.f5 <= .97 ? "▼" : "▬"}${x.f5 >= 1.03 || x.f5 <= .97 ? Math.round(Math.abs(x.f5 - 1) * 100) + "%" : " steady"}` : ""}` : ""}</i></span>`), ...n.s.open.map(i => `<span class="vd-p"><b>${esc(i.season)} ${ord(i.round)}</b> <i>pick to come</i></span>`), ...(n.s.faab ? [`<span class="vd-p"><b>$${n.s.faab}</b> <i>FAAB</i></span>`] : [])].join("");
   return `<details class="verdict ${tone}"><summary><span class="vd-k">Trade overview</span><span class="vd-v">${esc(verdict)}</span><span class="vd-g">${Object.entries(grades).map(([tm, g]) => `<span class="vd-gr" data-tip="${esc(team(sp, tm).name)}">${logo(sp, tm)}<b>${g}</b></span>`).join("")}</span></summary>
-   <div class="vd-body"><p class="vd-call"><b>The JRMN desk:</b> ${tk ? esc(tk.t) : esc(v.call) + " " + v.bottom}</p>
-   ${v.dyn && !t.reversed ? dynastyRead(sp, v) : ""}
-   ${v.notes.map(n => `<div class="vd-n">${logo(sp, n.s.tm)}<div><b>${esc(n.s.name)}</b><div class="vd-ps">${line(n) || '<span class="dim small">Nothing on record</span>'}</div></div></div>`).join("")}
+   <div class="vd-body"><p class="vd-call"><b>The JRMN desk:</b> ${linkNames(sp, tk ? esc(tk.t) : esc(v.call) + " " + v.bottom)}</p>
+   ${v.dyn && !t.reversed ? linkNames(sp, dynastyRead(sp, v)) : ""}
+   ${v.notes.map(n => `<div class="vd-n">${logo(sp, n.s.tm)}<div><b>${esc(n.s.name)}</b><div class="vd-ps">${linkNames(sp, line(n)) || '<span class="dim small">Nothing on record</span>'}</div></div></div>`).join("")}
    <p class="small dim">${v.dyn ? "How this is judged: from today's view of a dynasty league. Each side gets credit for what it has already banked (starter points above a typical starter at the position, wins those points swung, and title runs the players started in), plus what it still holds. Players still on the roster are valued on their per-game level while healthy, carried over the next five years on an age curve for their position, so young players still climbing gain value and veterans past their peak lose it. Injuries are weighed by how serious they are, not by the tag: a day-to-day or a short absence barely moves the grade, while an injury expected to wipe out the rest of the season costs this season's value, and the worst ones (an Achilles, or a knee that has kept him out for weeks) also cost some of next season and a little after. With no return dates from Sleeper, the length is estimated from the body part and how long he has already been out. A player traded on is worth whatever he was flipped for, a player cut is worth nothing more, and unused picks are valued by round. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Where each team stood when it made the deal (contending, on the bubble or rebuilding) is shown for context." : "How this is judged: points per game while healthy (games missed to injury don't count against anyone), compared with a typical rostered player at the same position. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Short samples since the trade are blended with the player's full season, and unused picks are valued by round."}</p></div></details>`;
 }
 function tradeCard(sp, t) {
@@ -1082,7 +1098,7 @@ function tradeCard(sp, t) {
 function partialCard(sp, t) {
   const sides = Object.entries(t.sides);
   const d = new Date(t.day + "T12:00:00");
-  return `<article class="trade"><div class="th"><span>${d.toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"})}</span><span>Confirmed pieces</span></div><div class="sides">${sides.map(([tm, items]) => `<div class="side">${tlink(sp, tm)}<div class="gets">Received</div>${items.map(i => `<div class="asset"><div><b>${esc(i.n)}</b> <span class="dim small">${esc(i.pos)}</span><small>${f1(i.avg)} per game in 2026 · ${f0(i.tot)} season points</small></div><div class="v">${f0(i.tot)}</div></div>`).join("")}</div>`).join("") || `<div class="side dim small">Everyone in this trade has since been moved again, so ESPN no longer lists who was in it.</div>`}</div>${sides.length ? verdictBlock(sp, t) : ""}</article>`;
+  return `<article class="trade"><div class="th"><span>${d.toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"})}</span><span>Confirmed pieces</span></div><div class="sides">${sides.map(([tm, items]) => `<div class="side">${tlink(sp, tm)}<div class="gets">Received</div>${items.map(i => `<div class="asset"><div><b>${plink(sp, i.pid, i.n)}</b> <span class="dim small">${esc(i.pos)}</span><small>${f1(i.avg)} per game in 2026 · ${f0(i.tot)} season points</small></div><div class="v">${f0(i.tot)}</div></div>`).join("")}</div>`).join("") || `<div class="side dim small">Everyone in this trade has since been moved again, so ESPN no longer lists who was in it.</div>`}</div>${sides.length ? verdictBlock(sp, t) : ""}</article>`;
 }
 function lgTrades(sp, head) {
   const D = L(sp);
@@ -1347,7 +1363,7 @@ function tradedPicks(sp, d) {
   return `<section class="band"><div class="wrap">
    <div class="sec-h"><h2>Traded picks</h2><p>${tp.length} of ${d.picks.length} picks changed hands before they were used. Each row runs from the original owner, through every trade, to the team that made the pick.</p></div>
    <div class="scroll"><table><thead><tr><th>Pick</th><th>Player</th><th>Original owner</th><th>Path</th><th>Used by</th></tr></thead><tbody>
-   ${tp.map(p => `<tr><td class="num" style="font-size:18px">${p.r}.${String(p.slot).padStart(2, "0")}<div class="dim small">#${p.no}</div></td><td><b>${esc(p.n)}</b><div class="dim small">${esc(p.pos)}</div></td><td>${chip(p.orig)}</td>
+   ${tp.map(p => `<tr><td class="num" style="font-size:18px">${p.r}.${String(p.slot).padStart(2, "0")}<div class="dim small">#${p.no}</div></td><td><b>${plink(sp, p.pid, p.n)}</b><div class="dim small">${esc(p.pos)}</div></td><td>${chip(p.orig)}</td>
      <td><div class="tpath">${(p.via || []).map(v => `<span class="tpv" data-tip="<b>${esc(v.day)}</b>${esc(Array.isArray(v.from) ? v.from.map(f => team(sp, f).name).join(" / ") : team(sp, v.from).name)} traded it to ${esc(team(sp, v.to).name)}">${logo(sp, Array.isArray(v.from) ? v.from[0] : v.from)}<i>→</i>${logo(sp, v.to)}<small>${esc(v.day.slice(5).replace("-", "/"))}/${esc(v.day.slice(2, 4))}</small></span>`).join("")}</div></td><td>${chip(p.t)}</td></tr>`).join("")}
    </tbody></table></div>
   </div></section>`;
@@ -1487,7 +1503,7 @@ function playerPage(sp, pid) {
   const how = (x, s) => {
     if (x.s !== s) return "Kept from last season";
     if (x.how === "draft") return `${esc(x.pick[0])}, ${ord(x.pick[2])} overall (round ${x.pick[1]}) · ${dstr(x.from)}`;
-    if (x.how === "trade") return `<b class="trd">⇄ Traded</b>${x.prev ? ` from ${tname(sp, x.prev)}` : ""} · ${dstr(x.from)}${x.for?.length ? `<br>For ${esc(x.for.join(", "))}` : ""}${x.with?.length ? `<br>Arrived with ${esc(x.with.join(", "))}` : ""}`;
+    if (x.how === "trade") return `<b class="trd">⇄ Traded</b>${x.prev ? ` from ${tname(sp, x.prev)}` : ""} · ${dstr(x.from)}${x.for?.length ? `<br>For ${linkNames(sp, esc(x.for.join(", ")))}` : ""}${x.with?.length ? `<br>Arrived with ${linkNames(sp, esc(x.with.join(", ")))}` : ""}`;
     return `${x.how === "waiver" ? "Claimed on waivers" : x.how === "commissioner" ? "Moved by the commissioner" : "Signed as a free agent"}${x.bid ? ` for $${x.bid}` : ""} · ${dstr(x.from)}`;
   };
   const left = (x, s) => x.end === "gap" ? "<br>Left the team later that season (date not in the saved ESPN files)" : x.end === "drop" && x.to && leftIn(x) === s ? `<br>Dropped · ${dstr(x.to)}` : "";
