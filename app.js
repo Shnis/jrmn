@@ -1424,35 +1424,7 @@ function lgPlayers(sp, head) {
 // ===================== PLAYER PROFILES =====================
 const dstr = ms => new Date(ms).toLocaleDateString("en-US", {timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric"});
 const HOW = {draft: "Drafted", trade: "Trade", waiver: "Waivers", free_agent: "Free agent", commissioner: "Commissioner move"};
-// One drawn uniform per team: [base, trim, letters, chest word, font, size, slant, pattern]
-const UNI = {
-  "nba-1": ["#0e1b33", "#8fd0ff", "#eaf7ff", "Lettuce", "Yellowtail", 46, -9, "ice"],
-  "nba-2": ["#ece4d2", "#a87a2c", "#6b4a16", "DOOMSDAY", "Cinzel", 22, 0, "rays"],
-  "nba-3": ["#1c3f78", "#e2a94a", "#ffe2a6", "Odysseus", "Metamorphous", 25, 0, "waves"],
-  "nba-4": ["#c9202b", "#2fa24a", "#ffe14d", "Plumbers", "Bangers", 37, -5, "bricks"],
-  "nba-5": ["#1677d8", "#ffffff", "#ffffff", "Coop", "Pacifico", 42, -6, "burst"],
-  "nba-6": ["#4d5a2c", "#e0c25a", "#fff4c4", "TANK", "Black Ops One", 38, 0, "camo"],
-  "nba-7": ["#e7c67a", "#5b3a86", "#3f2466", "Shnookums", "Lobster", 28, -6, "dots"],
-  "nba-8": ["#141210", "#d9a441", "#f3cf7a", "Colombian", "Rye", 23, 0, "pin"],
-  "nba-9": ["#0b0d14", "#e0342f", "#ffffff", "EMPIRE", "Audiowide", 28, 0, "stars"],
-  "nba-10": ["#0f4a32", "#a8ee5c", "#eaffd0", "Gimlets", "Mr Dafoe", 40, -8, "bubbles"],
-  "nfl-1": ["#14401f", "#ef7b2a", "#ffffff", "Inchworms", "Lobster", 26, -6, "worm"],
-  "nfl-2": ["#1f5a2c", "#f0c23c", "#fff3bf", "KOMODOS", "Bangers", 34, -4, "scales"],
-  "nfl-3": ["#1a0d2e", "#a45cff", "#eadbff", "Iguanas", "Yellowtail", 38, -9, "scales"],
-  "nfl-4": ["#17323d", "#d9b27a", "#ffe9c7", "Long D.", "Limelight", 27, 0, "pin"],
-  "nfl-5": ["#e0761c", "#1a1410", "#1a1410", "Tigers", "Yellowtail", 48, -9, "tiger"],
-  "nfl-6": ["#c99a4e", "#0f4a4a", "#0f3a3a", "Sand Eaters", "Rye", 17.5, 0, "dunes"],
-  "nfl-7": ["#0f3f73", "#9fdcff", "#ffffff", "FROZEN", "Bungee", 28, 0, "ice"],
-  "nfl-8": ["#ffffff", "#c8202f", "#1d6b3a", "Llamas", "Pacifico", 36, -6, "zig"],
-  "nfl-9": ["#0f7fc0", "#101820", "#ffffff", "Chuba", "Mr Dafoe", 43, -8, "rays"],
-  "nfl-10": ["#5a7488", "#e8985e", "#ffffff", "Pog", "Pacifico", 48, -6, "waves"],
-  "mlb-1": ["#f5f1e6", "#142a5c", "#142a5c", "Admirals", "Yellowtail", 34, -9, "pin"],
-  "mlb-2": ["#12100c", "#e2b03a", "#ffd86b", "Sardines", "Mr Dafoe", 31, -8, "scales"],
-  "mlb-3": ["#7a4a24", "#f2d3a0", "#ffe9c7", "Tung Tung", "Lobster", 26, -6, "wood"],
-  "mlb-4": ["#160b26", "#9a4dff", "#d7ff5c", "BCLs", "Creepster", 48, -4, "burst"],
-  "mlb-5": ["#b3202a", "#f3cf7a", "#ffe9a8", "Ling Ding", "Yellowtail", 30, -9, "pin"],
-  "mlb-6": ["#dff2ff", "#12407a", "#12407a", "Frozen", "Yellowtail", 40, -9, "peaks"]
-};
+// Team jerseys: hub/jerseys.py puts each design on its team as `uni`: [cloth, trim, letters, chest word, font, size, slant, pattern].
 const UPAT = (k, a) => {
   const R = (n, f) => Array.from({length: n}, (_, i) => f(i)).join(""), st = (d, w, o) => `<path d="${d}" stroke="${a}" stroke-width="${w}" stroke-opacity="${o}" fill="none"/>`;
   switch (k) {
@@ -1478,7 +1450,7 @@ const UPAT = (k, a) => {
 };
 let UID = 0;
 function jersey(sp, t, num) {
-  const [c, a, ink, word, font, size, slant, pat] = UNI[`${sp}-${t}`] || ["#2a1068", "#d9ccff", "#fff", "JRMN", "Yellowtail", 48, -9, "pin"], id = "pj" + ++UID;
+  const [c, a, ink, word, font, size, slant, pat] = (t && team(sp, t).uni) || ["#2a1068", "#d9ccff", "#fff", "JRMN", "Yellowtail", 48, -9, "pin"], id = "pj" + ++UID;
   const body = sp === "nba" ? "M62 14 Q66 62 34 82 L34 232 Q110 246 186 232 L186 82 Q154 62 158 14 L138 14 Q110 56 82 14Z"
     : sp === "nfl" ? "M74 16 L36 28 Q14 40 4 92 L42 106 L46 90 L44 232 Q110 246 176 232 L174 90 L178 106 L216 92 Q206 40 184 28 L146 16 Q110 46 74 16Z"
     : "M78 16 L40 28 Q20 38 2 98 L42 116 L48 98 L46 232 Q110 246 174 232 L172 98 L178 116 L218 98 Q200 38 180 28 L142 16 L110 58Z";
