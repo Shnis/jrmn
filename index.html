@@ -378,6 +378,21 @@ footer a{color:#fff}
 #backbtn:hover{background:var(--lane)}
 #backbtn:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
 
+/* championship banners: a wood wall with brass lamps */
+.rafters{position:relative;overflow:hidden;color:#fff;padding:34px 0 120px;background:
+ radial-gradient(ellipse 70% 60% at 50% 20%,rgba(255,196,110,.2),transparent 70%),
+ repeating-linear-gradient(90deg,rgba(0,0,0,.38) 0 2px,rgba(255,220,170,.05) 2px 4px,transparent 4px 132px),
+ linear-gradient(#4a2c19,#2c190e)}
+.bn-row{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;gap:44px clamp(28px,5vw,72px)}
+.bn{position:relative;flex:0 0 auto;width:min(300px,78vw);padding-top:46px;text-decoration:none;border-radius:4px}
+.bn canvas{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 14px rgba(0,0,0,.5))}
+.bn:before{content:"";position:absolute;left:-14%;right:-14%;top:-110px;height:380px;background:radial-gradient(ellipse 50% 50% at 50% 34%,rgba(255,214,140,.5),transparent 100%);pointer-events:none}
+.bn-lamp{position:absolute;top:0;left:22%;right:22%;height:13px;border-radius:8px 8px 3px 3px;background:linear-gradient(#ffe9ae,#c8963a 55%,#7a5417);box-shadow:0 6px 18px rgba(255,214,140,.75)}
+.bn-rod{position:absolute;z-index:1;top:38px;left:-14px;right:-14px;height:11px;border-radius:6px;background:linear-gradient(#ffeeb8,#cf9d3f 45%,#7a5417);box-shadow:0 3px 6px rgba(0,0,0,.45)}
+.bn-rod:before,.bn-rod:after{content:"";position:absolute;top:-4px;width:19px;height:19px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff2c4,#cf9d3f 50%,#6d4912)}
+.bn-rod:before{left:-8px}.bn-rod:after{right:-8px}
+.bn-rail{position:absolute;inset:auto 0 0;height:76px;border-top:5px solid #b98a35;background:
+ repeating-linear-gradient(90deg,transparent 0 14px,rgba(217,204,255,.2) 14px 16px,transparent 16px 184px,rgba(217,204,255,.2) 184px 186px,transparent 186px 200px),linear-gradient(#38177f,#1f0b50)}
 .champcard{position:relative;padding-right:150px;min-height:170px;align-content:center}
 .cc-prize{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:124px;height:150px;display:grid;place-items:center}
 .champcard:not(.tbd) .cc-prize:before{content:"";position:absolute;inset:8px;border-radius:50%;background:radial-gradient(circle,rgba(255,211,77,.45),transparent 68%)}
@@ -469,6 +484,6 @@ nav.main.ef-l.ef-r,.sub nav.ef-l.ef-r,.seg.ef-l.ef-r,.scroll.ef-l.ef-r{-webkit-m
  <p id="gen"></p>
 </div></footer>
 <div id="tip" role="status" aria-live="polite"></div>
-<script src="app.js?v=20261227-3"></script>
+<script src="app.js?v=20261230-1"></script>
 </body>
 </html>

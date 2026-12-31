@@ -175,10 +175,10 @@ const HOMEART = `<svg class="homeart" viewBox="0 0 64 64" aria-hidden="true"><de
 // ===================== routing =====================
 const SUBS = {
   poker: [["poker", "Overview"], ["poker-tours", "Tours"], ["poker-players", "Players"], ["poker-awards", "Awards and records"]],
-  nba: [["nba", "Overview"], ["nba-standings", "Standings"], ["nba-results", "Results"], ["nba-hall", "Hall of Fame"], ["nba-records", "Records"], ["nba-shame", "Wall of Shame"], ["nba-trades", "Trades"], ["nba-draft", "Drafts"], ["nba-players", "Players"], ["nba-teams", "Teams"]],
-  nfl: [["nfl", "Overview"], ["nfl-standings", "Standings"], ["nfl-results", "Results"], ["nfl-hall", "Hall of Fame"], ["nfl-records", "Records"], ["nfl-shame", "Wall of Shame"], ["nfl-trades", "Trades"], ["nfl-draft", "Drafts"], ["nfl-players", "Players"], ["nfl-teams", "Teams"]],
+  nba: [["nba", "Overview"], ["nba-standings", "Standings"], ["nba-results", "Results"], ["nba-hall", "Hall of Fame"], ["nba-banners", "Banners"], ["nba-records", "Records"], ["nba-shame", "Wall of Shame"], ["nba-trades", "Trades"], ["nba-draft", "Drafts"], ["nba-players", "Players"], ["nba-teams", "Teams"]],
+  nfl: [["nfl", "Overview"], ["nfl-standings", "Standings"], ["nfl-results", "Results"], ["nfl-hall", "Hall of Fame"], ["nfl-banners", "Banners"], ["nfl-records", "Records"], ["nfl-shame", "Wall of Shame"], ["nfl-trades", "Trades"], ["nfl-draft", "Drafts"], ["nfl-players", "Players"], ["nfl-teams", "Teams"]],
   owners: [["owners", "Managers"], ["owners-rivals", "Rivalries"], ["owners-trophies", "Trophy room"]],
-  mlb: [["mlb", "Overview"], ["mlb-standings", "Standings"], ["mlb-results", "Results"], ["mlb-hall", "Hall of Fame"], ["mlb-records", "Records"], ["mlb-shame", "Wall of Shame"], ["mlb-trades", "Trades"], ["mlb-draft", "Draft"], ["mlb-players", "Players"], ["mlb-teams", "Teams"]],
+  mlb: [["mlb", "Overview"], ["mlb-standings", "Standings"], ["mlb-results", "Results"], ["mlb-hall", "Hall of Fame"], ["mlb-banners", "Banners"], ["mlb-records", "Records"], ["mlb-shame", "Wall of Shame"], ["mlb-trades", "Trades"], ["mlb-draft", "Draft"], ["mlb-players", "Players"], ["mlb-teams", "Teams"]],
 };
 const NAVSTACK = [];
 function goBack() {
@@ -256,7 +256,7 @@ function home() {
   const tot = pokerTotals();
   const top = tot[0];
   const facts = didYouKnow();
-  const champs = [["nba", "2025"], ["nfl", "2025"], ["mlb", "2026"]].map(([sp, s]) => ({sp, s, t: L(sp).champs[s]?.champ})).filter(c => c.t);
+  const champs = ["nba", "nfl", "mlb"].map(sp => { const s = L(sp).seasons.filter(x => L(sp).champs[x]?.champ).pop(); return {sp, s, t: L(sp).champs[s]?.champ}; }).filter(c => c.t);   // reigning champion of each league
   const lastTour = pk.tours[pk.tours.length - 1];
   return `
   <section class="hero band home-hero">${HOMEART}<div class="wrap">
@@ -374,7 +374,7 @@ function league(sp, page, arg) {
   const D = L(sp);
   if (page === "team") return teamPage(sp, arg);
   const head = (title, sub) => `<section class="hero ${page === "overview" ? "" : "deep"} band">${ART(sp)}<div class="wrap"><p class="kick">${esc(D.name)} · ${SPORT[sp].label}${sp === "mlb" ? " on ESPN" : " dynasty"} · ${esc(D.status)}</p><h1>${title}</h1>${sub ? `<p style="color:var(--chalk);max-width:62ch">${sub}</p>` : ""}</div></section>`;
-  const P = {overview: lgOverview, standings: lgStandings, results: lgResults, hall: lgHall, records: lgRecords, shame: lgShame, trades: lgTrades, draft: lgDraft, players: lgPlayers, teams: lgTeams}[page] || lgOverview;
+  const P = {overview: lgOverview, standings: lgStandings, results: lgResults, hall: lgHall, banners: lgBanners, records: lgRecords, shame: lgShame, trades: lgTrades, draft: lgDraft, players: lgPlayers, teams: lgTeams}[page] || lgOverview;
   const html = P(sp, head);
   if (sp !== "mlb" || !/Week 1\*/.test(html)) return html;
   // put the footnote right inside every section that shows the asterisk
@@ -531,6 +531,125 @@ function lgResults(sp, head) {
    }).join("")}</div>
   </div></section>
   ${(D.playoffs[s] || []).length ? `<section class="band"><div class="wrap"><div class="sec-h"><h2>${esc(s)} playoffs</h2></div>${bracket(sp, D.playoffs[s])}</div></section>` : ""}`;
+}
+
+// ===================== BANNERS =====================
+// One hanging banner per champion, oldest to newest, always centered. Each is painted once, then redrawn every frame in thin
+// columns stretched by a travelling wave: still at the rod, moving most at the bottom edge.
+const BN = {w: 300, h: 560, pad: 26};   // banner size, and spare room below for the wave
+function lgBanners(sp, head) {
+  const D = L(sp), won = D.seasons.filter(s => D.champs[s]?.champ);
+  const list = won.map(s => {
+    const c = D.champs[s], T = team(sp, c.champ), g = (D.playoffs[s] || []).find(x => x.label === "Championship");
+    const mine = g && g.pa != null ? (g.a === c.champ ? [g.pa, g.pb] : [g.pb, g.pa]) : null;
+    return {sp, s, t: c.champ, name: T.name, owner: T.owner, logo: T.logo, colors: T.colors || ["#2a1068", "#d9b45a"], mvp: c.mvp, score: mine, foe: c.runner ? team(sp, c.runner).name : ""};
+  });
+  after(() => hangBanners(list));
+  const say = b => `${b.s} ${SPORT[sp].label} champion: ${b.name}, owned by ${b.owner}.${b.score ? ` Won the final ${f1(b.score[0])} to ${f1(b.score[1])} over ${b.foe}.` : ""}${b.mvp ? ` Finals MVP: ${b.mvp.n}, ${f1(b.mvp.fp)} points.` : ""}`;
+  return head("Banners", "Win the league and your banner goes up here for good. Finals MVP is the champion's top scorer in the championship week.") + `
+  <section class="rafters"><div class="wrap"><div class="bn-row">${list.map((b, i) => `<a class="bn" href="#${sp}-team-${esc(b.t)}" aria-label="${esc(say(b))}"><span class="bn-lamp" aria-hidden="true"></span><span class="bn-rod" aria-hidden="true"></span><canvas data-bn="${i}" aria-hidden="true"></canvas></a>`).join("")}</div></div><div class="bn-rail" aria-hidden="true"></div></section>`;
+}
+function paintBanner(b, img, k) {
+  const {w: W, h: H} = BN, c = document.createElement("canvas");
+  c.width = W * k; c.height = H * k;
+  const x = c.getContext("2d"), [cloth, acc] = b.colors, pale = "#fff8e8";
+  x.scale(k, k);
+  const shape = d => { x.beginPath(); x.moveTo(d, d ? d : 0); x.lineTo(W - d, d ? d : 0); x.lineTo(W - d, H - 74 - d * .45); x.lineTo(W / 2, H - d * 1.12); x.lineTo(d, H - 74 - d * .45); x.closePath(); };
+  shape(0); x.save(); x.clip();
+  x.fillStyle = cloth; x.fillRect(0, 0, W, H);
+  // accent field across the top with a curved lower edge
+  x.fillStyle = acc; x.beginPath(); x.moveTo(0, 0); x.lineTo(W, 0); x.lineTo(W, 168); x.quadraticCurveTo(W / 2, 214, 0, 168); x.closePath(); x.fill();
+  x.strokeStyle = pale; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, 172); x.quadraticCurveTo(W / 2, 218, W, 172); x.stroke();
+  // woven texture
+  x.globalAlpha = .05; x.fillStyle = "#000"; for (let y = 0; y < H; y += 3) x.fillRect(0, y, W, 1);
+  x.fillStyle = "#fff"; for (let i = 0; i < W; i += 3) x.fillRect(i, 0, 1, H);
+  x.globalAlpha = 1;
+  x.fillStyle = "rgba(0,0,0,.22)"; x.fillRect(0, 0, W, 9);          // sewn sleeve around the rod
+  x.restore();
+  x.strokeStyle = acc; x.lineWidth = 7; x.lineJoin = "miter"; shape(3.5); x.stroke();
+  x.strokeStyle = pale; x.globalAlpha = .75; x.lineWidth = 1.2; shape(11); x.stroke(); x.globalAlpha = 1;
+  x.textAlign = "center"; x.textBaseline = "alphabetic";
+  const mid = W / 2;
+  const line = (t, y, size, color, o = {}) => {                         // one line, shrunk to fit
+    const max = o.max || W - 44; let z = size;
+    const font = () => { x.font = `${o.wt || 700} ${z}px ${o.ff || "Cinzel, Georgia, serif"}`; };
+    if ("letterSpacing" in x) x.letterSpacing = (o.ls || 0) + "px";
+    font(); while (z > 9 && x.measureText(t).width > max) { z -= .5; font(); }
+    x.fillStyle = color; x.fillText(t, mid + (o.ls || 0) / 2, y);
+    if ("letterSpacing" in x) x.letterSpacing = "0px";
+  };
+  const split = (t, size, max) => {                                      // two balanced lines when one would be too small
+    x.font = `800 ${size}px Cinzel, Georgia, serif`;
+    const ws = t.split(" "); if (x.measureText(t).width <= max || ws.length < 2) return [t];
+    let best = null;
+    for (let i = 1; i < ws.length; i++) { const p = [ws.slice(0, i).join(" "), ws.slice(i).join(" ")], m = Math.max(...p.map(q => x.measureText(q).width)); if (!best || m < best.m) best = {p, m}; }
+    return best.p;
+  };
+  line(`JRMN ${SPORT[b.sp].label}`.toUpperCase(), 37, 15, cloth, {ls: 2});
+  line(b.s, 93, 62, cloth, {wt: 800});
+  line("CHAMPIONS", 118, 19, cloth, {wt: 800, ls: 4});
+  // logo medallion on the seam
+  const cy = 186, r = 54;
+  x.save(); x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 10 * k; x.shadowOffsetY = 3 * k; x.fillStyle = pale; x.beginPath(); x.arc(mid, cy, r + 5, 0, 7); x.fill(); x.restore();
+  x.save(); x.beginPath(); x.arc(mid, cy, r, 0, 7); x.clip();
+  if (img) { x.fillStyle = "#fff"; x.fillRect(mid - r, cy - r, r * 2, r * 2); x.imageSmoothingQuality = "high"; x.drawImage(img, mid - r, cy - r, r * 2, r * 2); }
+  else { x.fillStyle = cloth; x.fillRect(mid - r, cy - r, r * 2, r * 2); line(initials(b.name), cy + 14, 40, acc, {wt: 800}); }
+  x.restore();
+  const rule = y => { x.strokeStyle = acc; x.lineWidth = 1.4; x.beginPath(); x.moveTo(46, y); x.lineTo(mid - 14, y); x.moveTo(mid + 14, y); x.lineTo(W - 46, y); x.stroke(); x.fillStyle = acc; x.beginPath(); x.moveTo(mid, y - 5); x.lineTo(mid + 5, y); x.lineTo(mid, y + 5); x.lineTo(mid - 5, y); x.closePath(); x.fill(); };
+  const sans = "'DM Sans', system-ui, sans-serif";
+  const nm = split(b.name.toUpperCase(), 25, W - 44);
+  if (nm.length === 1) line(nm[0], 291, 27, pale, {wt: 800}); else nm.forEach((t, i) => line(t, 278 + i * 27, 25, pale, {wt: 800}));
+  line(b.owner, 329, 16.5, acc, {wt: 700, ff: sans});
+  rule(348);
+  if (b.score) {
+    line(`${f1(b.score[0])} – ${f1(b.score[1])}`, 382, 28, acc, {ff: "Anton, Impact, sans-serif", wt: 400, ls: 1});
+    line(`def. ${b.foe}`, 402, 14, pale, {wt: 600, ff: sans});
+  }
+  if (b.mvp) {
+    rule(420);
+    line("FINALS MVP", 443, 14, acc, {wt: 800, ls: 3});
+    line(b.mvp.n, 466, 20, pale, {wt: 700, max: W - 48});
+    line(`${f1(b.mvp.fp)} points`, 486, 14, acc, {wt: 700, ff: sans});
+  }
+  x.fillStyle = acc; x.beginPath();                                       // star in the point
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 4.4 : 11; x[i ? "lineTo" : "moveTo"](mid + q * Math.cos(a), 514 + q * Math.sin(a)); }
+  x.fill();
+  return c;
+}
+async function hangBanners(list) {
+  const cv = [...document.querySelectorAll("canvas[data-bn]")];
+  if (!cv.length) return;
+  const k = (window.devicePixelRatio || 1) > 1.5 ? 2 : 1.5, {w: W, h: H, pad} = BN;
+  cv.forEach(c => { c.width = W * k; c.height = (H + pad) * k; });
+  const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]).catch(() => null);
+  const pic = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  if (document.fonts) await wait(Promise.all(["700 20px Cinzel", "800 20px Cinzel", "400 20px Anton", "600 14px 'DM Sans'", "700 14px 'DM Sans'"].map(f => document.fonts.load(f))), 3000);
+  const art = await Promise.all(list.map(async b => paintBanner(b, await wait(pic(b.logo), 6000), k)));
+  const N = 150, sw = W * k / N;                                          // 2px columns (whole device pixels, so no seams)
+  const draw = (c, a, i, t) => {
+    const x = c.getContext("2d"), f = i * 1.7;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, c.width, c.height);
+    const wave = u => Math.sin(u * 6.2 - t * 1.15 + f) * 8 + Math.sin(u * 3.1 - t * .7 + f * 2) * 6;
+    for (let n = 0; n < N; n++) x.drawImage(a, n * sw, 0, sw, H * k, n * sw, 0, sw, (H + wave(n / N)) * k);
+    x.globalCompositeOperation = "source-atop";                           // folds: light and shade follow the slope of the wave
+    const g = x.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, "rgba(0,0,0,.05)"); g.addColorStop(1, "rgba(0,0,0,1)");
+    const l = x.createLinearGradient(0, 0, 0, c.height); l.addColorStop(0, "rgba(255,255,255,.05)"); l.addColorStop(1, "rgba(255,255,255,1)");
+    for (let n = 0; n < N; n++) {
+      const d = (wave((n + 1) / N) - wave((n - 1) / N)) * N / 2 / 68;      // -1..1
+      x.globalAlpha = Math.min(.42, Math.abs(d) * (d > 0 ? .4 : .2)); x.fillStyle = d > 0 ? g : l; x.fillRect(n * sw, 0, sw, c.height);
+    }
+    x.globalAlpha = 1;
+  };
+  const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const seen = new Set(cv);
+  if (window.IntersectionObserver && !still) { const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? seen.add(e.target) : seen.delete(e.target))); cv.forEach(c => io.observe(c)); }
+  let last = 0;
+  const tick = now => {
+    if (!cv[0].isConnected) return;                                       // left the page: stop
+    if (now - last > 30) { last = now; cv.forEach((c, i) => seen.has(c) && draw(c, art[i], i, now / 1000)); }
+    requestAnimationFrame(tick);
+  };
+  if (still) cv.forEach((c, i) => draw(c, art[i], i, 1)); else requestAnimationFrame(tick);
 }
 
 function lgHall(sp, head) {
