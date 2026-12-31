@@ -308,7 +308,7 @@ function didYouKnow() {
     const st = Object.entries(D.streaks).sort((a, b) => b[1].win[0] - a[1].win[0])[0];
     out.push({where: `${lab} · longest winning streak`, big: st[1].win[0], text: `${tname(sp, st[0])} once won ${st[1].win[0]} straight regular-season games${st[1].cur[0] === "W" && st[1].cur[1] === st[1].win[0] ? ", and the streak is still alive" : ""}.`, href: `#${sp}-team-${st[0]}`});
     const bg = D.best_starts[0];
-    if (bg) out.push({where: `${lab} · ${bg.s} week ${bg.w}`, big: f1(bg.fp), text: `${esc(player(sp, bg.pid).n)}'s ${f1(bg.fp)}-point game is the best ever by a starter, for ${tname(sp, bg.t)}.`, href: `#${sp}-hall`});
+    if (bg) out.push({where: `${lab} · ${bg.s} week ${bg.w}`, big: f1(bg.fp), text: `${esc(player(sp, bg.pid).n)}'s ${f1(bg.fp)}-point game is the best ever ${sp === "nba" ? "locked" : "by a starter"}, for ${tname(sp, bg.t)}.`, href: `#${sp}-hall`});
     const swap = bestSwap(sp);
     if (swap) out.push({where: `${lab} · ${s} schedule swap`, big: rec(...swap.r), text: `With ${tname(sp, swap.b)}'s schedule, ${tname(sp, swap.a)} would be ${rec(...swap.r)} instead of ${rec(...swap.act)}.`, href: `#${sp}-standings`});
   }
@@ -705,7 +705,7 @@ function lgHall(sp, head) {
    </div></div>${rampLegend("Losing record", "Winning record")}
   </div></section>
   <section class="band"><div class="wrap grid2">
-   ${D.best_starts.length ? `<div><div class="sec-h"><h2>Best starting performances</h2><p>Biggest single scores by a player in a starting lineup.${sp === "nba" ? " Shown for team-weeks where each starter's locked game adds up exactly to the official score." : ""}</p></div>
+   ${D.best_starts.length ? `<div><div class="sec-h"><h2>${sp === "nba" ? "Best locked games" : "Best starting performances"}</h2><p>${sp === "nba" ? "Biggest single games that counted for a team, from locked games that add up exactly to the official scores." : "Biggest single scores by a player in a starting lineup."}</p></div>
    <ul class="list">${D.best_starts.slice(0, 10).map((x, i) => `<li><span class="k">${i + 1}</span><div><b>${esc(player(sp, x.pid).n)}</b> <span class="dim small">${esc(player(sp, x.pid).pos)}</span><small>for ${esc(team(sp, x.t).name)} · ${esc(x.s)} week ${x.w}${x.date ? " · " + esc(x.date) : ""}</small></div><span class="v">${f1(x.fp)}</span></li>`).join("")}</ul></div>` : `<div><div class="sec-h"><h2>Biggest weeks of the season</h2><p>The best weekly team scores.</p></div>${bars(D.records.find(r => r.id === "high").rows.slice(0, 8).map(x => ({label: tlink(sp, x.t), v: x.v, tip: `<b>${esc(team(sp, x.t).name)}</b>${esc(wkLabel(x, sp))} vs ${esc(team(sp, x.o).name)}`})), {fmt: f1})}</div>`}
    <div><div class="sec-h"><h2>Streaks</h2><p>Regular season, carried across seasons.</p></div>
    <h3 style="margin:6px 0">Longest winning streaks</h3>
@@ -1058,7 +1058,7 @@ function dynastyRead(sp, v) {
     const R = tv.rows.filter(r => r.i.imp);
     const st_ = R.reduce((a, r) => a + (r.i.imp.st || 0), 0), pts = R.reduce((a, r) => a + (r.i.imp.pts || 0), 0), won = R.reduce((a, r) => a + (r.i.imp.won || 0), 0);
     const titles = [...new Set(R.flatMap(r => r.title > 0 ? r.i.imp.titles : []))];
-    const since = st_ ? `${st_} start${st_ > 1 ? "s" : ""} for them, ${f0(pts)} pts${won ? `, swung ${won} win${won > 1 ? "s" : ""}` : ""}${titles.length ? `, part of the ${titles.join(" and ")} title run` : ""}` : "no starts for them yet";
+    const since = st_ ? `${st_} ${sp === "nba" ? "lock" : "start"}${st_ > 1 ? "s" : ""} for them, ${f0(pts)} pts${won ? `, swung ${won} win${won > 1 ? "s" : ""}` : ""}${titles.length ? `, part of the ${titles.join(" and ")} title run` : ""}` : `no ${sp === "nba" ? "locks" : "starts"} for them yet`;
     // today
     const nm = r => esc(r.i.n || pickName(sp, r.i));
     const now = tv.rows.map(r => r.state === "kept" ? `${nm(r)} still there${r.age != null ? ` (age ${Math.floor(r.age)}${r.f5 >= 1.03 ? ", rising" : r.f5 <= .97 ? ", past his peak" : ""}${r.inj ? "; " + esc(r.inj) : ""})` : r.inj ? ` (${esc(r.inj)})` : ""}`
@@ -1069,6 +1069,16 @@ function dynastyRead(sp, v) {
   }).join("");
   return `<div class="vd-dyn"><div class="vd-dk">Dynasty read, from today</div><ul>${rows}</ul></div>`;
 }
+// live numbers inside a hand-written take: {avg:Name}, {locks:Name} (basketball), {starts:Name} (football), {pts:Name} come from the trade card itself, so they never go out of date
+function fillTake(t, txt) {
+  let ok = true;
+  const out = txt.replace(/\{(avg|locks|starts|pts):([^}]+)\}/g, (_, k, n) => {
+    const i = Object.values(t.sides).flat().find(x => x.n === n);
+    if (!i || !i.imp || (k === "avg" && !i.gp)) { ok = false; return ""; }
+    return k === "avg" ? f1(i.avg) : k === "pts" ? f0(i.imp.pts) : `${i.imp.st || "no"} ${k.slice(0, -1)}${i.imp.st === 1 ? "" : "s"}`;
+  });
+  return ok ? out : null;
+}
 function verdictBlock(sp, t) {
   const v = tradeVerdict(sp, t);
   let tk = (DB.takes || {})[`${sp}:${t.id}`];
@@ -1076,6 +1086,7 @@ function verdictBlock(sp, t) {
   // verdict, show the automatic summary until the take is rewritten, never a take arguing the other way
   const stale = tk && !tk.v && tk.w !== undefined && tk.w !== v.win;
   if (stale) tk = null;
+  if (tk) { const tx = fillTake(t, tk.t); tk = tx == null ? null : {...tk, t: tx}; }   // a number it needs is missing: automatic summary
   const ids = Object.keys(t.sides);
   const verdict = tk && tk.v || v.verdict;
   const grades = tk && tk.g ? Object.fromEntries(ids.map((tm, k) => [tm, tk.g[k]])) : v.grades;
@@ -1498,6 +1509,7 @@ function playerPage(sp, pid) {
   const mine = all.filter(g => g.k != null), sum = a => a.reduce((x, g) => x + g.fp, 0), avg = a => a.length ? sum(a) / a.length : null;
   const best = a => a.length ? Math.max(...a.map(g => g.fp)) : null;
   const starts = (s, t) => (p.sw || []).filter(x => x[0] === s && (t == null || x[2] === t)).length;
+  const LK = sp === "nba" ? "Locks" : "Starts";   // basketball: weeks where one of his games counted
   const first = p.st[0], tms = [...new Set(p.st.map(x => x.t))];
   // --- season history: one line per season; the dropdown holds each team that season, how he got there, and his numbers there
   const how = (x, s) => {
@@ -1523,10 +1535,10 @@ function playerPage(sp, pid) {
     });
     const own_ = rows.filter(r => r.k != null), chain = own_.map(r => p.st[r.k].t).filter((t, i, z) => t !== z[i - 1]), trades = own_.filter(r => p.st[r.k].s === s && p.st[r.k].how === "trade").length;
     const m = sp === "mlb", T = m ? p.tot : {gp: g.length, avg: avg(g), tot: sum(g)}, has = T.gp > 0;
-    const top = nums([["Per game", has ? f1(T.avg) : "–", "main"], ["Games", T.gp || "–"], ["Total", has ? f1(T.tot) : "–", "wide"], ...(m ? [] : [["Starts", sw.length, "wide"]])]);
+    const top = nums([["Per game", has ? f1(T.avg) : "–", "main"], ["Games", T.gp || "–"], ["Total", has ? f1(T.tot) : "–", "wide"], ...(m ? [] : [[LK, sw.length, "wide"]])]);
     return `<details class="sea"><summary><span class="yr">${s}</span><span class="who">${chain.map((t, i) => `${i ? `<i aria-hidden="true">→</i>` : ""}<span class="t">${logo(sp, t)}<span class="${chain.length > 1 ? "nm" : ""}${chain.length > 2 ? " many" : ""}">${tname(sp, t)}</span></span>`).join("")}${chain.length ? "" : `<span class="dim">Not on a JRMN team</span>`}${chain.length > 1 ? `<small>${chain.length} teams${trades ? ` · ${trades} trade${trades === 1 ? "" : "s"}` : ""}</small>` : ""}</span><span class="ns">${top}</span><span class="chev" aria-hidden="true"></span></summary>
      <div class="stints">${rows.map(r => { const x = r.k == null ? null : p.st[r.k];
-      return `<div class="stint"><div class="sw">${x ? `${tlink(sp, x.t)}<p>${how(x, s)}${left(x, s)}</p>` : `<span class="dim">${m ? "No JRMN team in the saved ESPN files" : "Not on a JRMN team"}</span>`}</div>${m ? "" : `<span class="ns">${r.g.length ? nums([["Per game", f1(avg(r.g)), "main"], ["Games", r.g.length], ["Best", f1(best(r.g))], ["Total", f1(sum(r.g)), "wide"], ["Starts", x ? r.st : "–"]]) : r.st ? nums([["Starts", r.st]]) : `<small class="dim">${p.pos === "DEF" ? "" : "No games"}</small>`}</span>`}</div>`; }).join("")}${m && own_.length > 1 ? `<p class="small dim" style="padding-bottom:12px">Baseball has season totals only, so the numbers can't be split by team.</p>` : ""}</div></details>`;
+      return `<div class="stint"><div class="sw">${x ? `${tlink(sp, x.t)}<p>${how(x, s)}${left(x, s)}</p>` : `<span class="dim">${m ? "No JRMN team in the saved ESPN files" : "Not on a JRMN team"}</span>`}</div>${m ? "" : `<span class="ns">${r.g.length ? nums([["Per game", f1(avg(r.g)), "main"], ["Games", r.g.length], ["Best", f1(best(r.g))], ["Total", f1(sum(r.g)), "wide"], [LK, x ? r.st : "–"]]) : r.st ? nums([[LK, r.st]]) : `<small class="dim">${p.pos === "DEF" ? "" : "No games"}</small>`}</span>`}</div>`; }).join("")}${m && own_.length > 1 ? `<p class="small dim" style="padding-bottom:12px">Baseball has season totals only, so the numbers can't be split by team.</p>` : ""}</div></details>`;
   }).reverse().join("");
   // --- every game, shaded by the team he played for
   after(() => {
@@ -1549,14 +1561,14 @@ function playerPage(sp, pid) {
   const tile = (n, l, s) => `<div class="tile"><div class="num">${n}</div><div class="lab">${l}</div>${s ? `<div class="small" style="opacity:.85">${s}</div>` : ""}</div>`;
   const cs = curSeason(sp), cg = all.filter(g => g.s === cs), rk = p.rk?.[cs];
   const tiles = sp === "mlb" ? [tile(f1(p.tot.tot), "Points in 2026", rk ? `${ord(rk[0])} overall` : ""), tile(f1(p.tot.avg), "Per game", `${p.tot.gp} games`), rk ? tile(`${esc(rk[2])}${rk[1]}`, "Position rank", "by total points") : "", tile(tms.length, tms.length === 1 ? "Fantasy team" : "Fantasy teams")]
-    : [tile(cg.length ? f1(avg(cg)) : "–", `Per game in ${cs}`, rk ? `${esc(rk[2])}${rk[1]} · ${ord(rk[0])} overall` : ""), tile(all.length ? f1(avg(all)) : "–", "Per game since 2025", `${all.length} games`), tile(mine.length ? f1(best(mine)) : "–", "Best game", (b => b ? `${b.s} week ${b.w}` : "")(mine.reduce((a, g) => !a || g.fp > a.fp ? g : a, null))), tile(p.wl[0] + p.wl[1] + p.wl[2] ? rec(p.wl[0], p.wl[1], p.wl[2]) : "–", "Record when started", `${p.wl[0] + p.wl[1] + p.wl[2]} starts`)];
+    : [tile(cg.length ? f1(avg(cg)) : "–", `Per game in ${cs}`, rk ? `${esc(rk[2])}${rk[1]} · ${ord(rk[0])} overall` : ""), tile(all.length ? f1(avg(all)) : "–", "Per game since 2025", `${all.length} games`), tile(mine.length ? f1(best(mine)) : "–", "Best game", (b => b ? `${b.s} week ${b.w}` : "")(mine.reduce((a, g) => !a || g.fp > a.fp ? g : a, null))), tile(p.wl[0] + p.wl[1] + p.wl[2] ? rec(p.wl[0], p.wl[1], p.wl[2]) : "–", `Record when ${sp === "nba" ? "locked" : "started"}`, `${p.wl[0] + p.wl[1] + p.wl[2]} ${LK.toLowerCase()}`)];
   return `<section class="hero band">${ART(sp)}<div class="wrap phead ${p.pic ? "photo" : ""}">${p.pic ? `<div class="pshot">${lastT && team(sp, lastT).logo ? `<img class="plogo" src="${esc(team(sp, lastT).logo)}" alt="">` : ""}<img class="pface" src="img/players/${sp}-${esc(pid)}.webp?v=${esc(p.pic)}" alt="${esc(p.n)}" onerror="packPhoto(this, '${sp}-${esc(pid)}', ${+pid % 48})"></div>` : ""}<div class="puni">${jersey(sp, lastT, p.num)}</div><div class="pinfo">
     <p class="kick">${[p.pos, p.tm, p.age ? "Age " + p.age : "", p.exp != null && sp !== "mlb" ? (p.exp ? `${ord(p.exp + 1)} season` : "Rookie") : ""].filter(Boolean).map(esc).join(" · ")}</p>
     <h1>${esc(p.n)}</h1>
     <div class="pills">${cur ? `<a class="pill pteam" href="#${sp}-team-${esc(cur.t)}">${logo(sp, cur.t)} ${tname(sp, cur.t)}</a>` : `<span class="pill">Free agent</span>`}${p.inj ? `<span class="pill">${esc(p.inj)}</span>` : ""}${first?.pick ? `<span class="pill">${esc(first.pick[0])}: ${ord(first.pick[2])} overall</span>` : ""}<span class="pill">${tms.length} JRMN team${tms.length === 1 ? "" : "s"}</span></div>
     ${p.pos === "DEF" && !all.length ? `<p class="lead" style="margin-top:18px">Team defenses have no game log here, so this page shows only who has owned them.</p>` : `<div class="tiles" style="margin-top:18px">${tiles.join("")}</div>`}</div></div></section>
   ${p.ac.length ? `<section class="band alt"><div class="wrap"><div class="sec-h"><h2>Accolades</h2></div><div class="acs">${p.ac.map(a => `<div class="ac ${a[0]}"><span class="aci" aria-hidden="true">${a[0] === "champ" ? realTrophy(sp, 46) : ACI[a[0]]}</span><div><b>${esc(a[2])}</b><small>${a[1] ? esc(a[1]) + " · " : ""}${esc(a[3])}</small></div></div>`).join("")}</div></div></section>` : ""}
-  <section class="band"><div class="wrap"><div class="sec-h"><h2>Season history</h2><p>One line per season. Open a season for each team, trade and pickup.</p></div>
+  <section class="band"><div class="wrap"><div class="sec-h"><h2>Season history</h2><p>One line per season. Open a season for each team, trade and pickup.${sp === "nba" ? " A lock is a week where one of his games counted for his team, locked in or left in." : ""}</p></div>
    <div class="seas">${seasons}</div></div></section>
   ${all.length ? `<section class="band alt"><div class="wrap"><div class="sec-h"><h2>Every game</h2><p>Fantasy points per game. A solid line marks a new team, a dotted line a new season.</p></div><div id="pgames"></div></div></section>` : ""}`;
 }
