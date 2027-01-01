@@ -209,7 +209,7 @@ function route() {
   { const ml = $("#miniled"); if (ml) ml.hidden = h === "home"; }
   document.querySelectorAll("#nav a").forEach(a => a.setAttribute("aria-current", a.dataset.s === sec ? "page" : "false"));
   const subs = SUBS[sec] || [];
-  const subKey = /-team-/.test(h) ? sec + "-teams" : /-player-/.test(h) ? sec + "-players" : /-(compare|recap)-/.test(h) ? h.split("-").slice(0, 2).join("-") : h;
+  const subKey = /-team-/.test(h) ? sec + "-teams" : /-player-/.test(h) ? sec + "-players" : /-calc/.test(h) ? sec + "-trades" : /-(compare|recap|trades|results)-/.test(h) ? h.split("-").slice(0, 2).join("-") : h;
   $("#subnav").innerHTML = subs.map(([k, n]) => `<a href="#${k}" ${k === subKey ? 'aria-current="page"' : ""}>${n}</a>`).join("");
   $(".sub").style.display = subs.length ? "" : "none";
   const app = $("#app");
@@ -386,7 +386,7 @@ function league(sp, page, arg, arg2) {
   if (page === "team") return teamPage(sp, arg);
   if (page === "player") return playerPage(sp, arg);
   const head = (title, sub) => `<section class="hero ${page === "overview" ? "" : "deep"} band">${ART(sp)}<div class="wrap"><p class="kick">${esc(D.name)} · ${SPORT[sp].label}${sp === "mlb" ? " on ESPN" : " dynasty"} · ${esc(D.status)}</p><h1>${title}</h1>${sub ? `<p style="color:var(--chalk);max-width:62ch">${sub}</p>` : ""}</div></section>`;
-  const P = {overview: lgOverview, standings: lgStandings, results: lgResults, hall: lgHall, banners: lgBanners, records: lgRecords, shame: lgShame, trades: lgTrades, draft: lgDraft, players: lgPlayers, teams: lgTeams, compare: lgCompare, recap: lgRecap}[page] || lgOverview;
+  const P = {overview: lgOverview, standings: lgStandings, results: lgResults, hall: lgHall, banners: lgBanners, records: lgRecords, shame: lgShame, trades: lgTrades, draft: lgDraft, players: lgPlayers, teams: lgTeams, compare: lgCompare, recap: lgRecap, ...(DYN(sp) ? {calc: lgCalc} : {})}[page] || lgOverview;
   const html = P(sp, head, arg, arg2);
   if (sp !== "mlb" || !/Week 1\*/.test(html)) return html;
   // put the footnote right inside every section that shows the asterisk
@@ -518,7 +518,8 @@ function lgStandings(sp, head) {
   </div></section>`;
 }
 
-function lgResults(sp, head) {
+function lgResults(sp, head, yr, wkArg) {
+  if (!route.keep && L(sp).grid[yr]) { STATE[sp + "rs"] = yr; STATE[sp + "wk"] = wkArg; if (!route.back) after(() => setTimeout(() => $("#wkcards")?.scrollIntoView(), 60)); }
   const D = L(sp), s = STATE[sp + "rs"] || curSeason(sp), G = D.grid[s];
   const tms = D.tables[s].map(r => r.t);
   const weeks = D.race[s].weeks;
@@ -548,7 +549,7 @@ function lgResults(sp, head) {
    <div class="sec-h"><h2>Week ${wk}${streamEra(sp, s, wk) ? "*" : ""} matchups</h2><div class="controls"><label class="small dim" for="wksel">Week</label><select id="wksel">${weeks.map(w => `<option ${w === wk ? "selected" : ""}>${w}</option>`).join("")}</select></div></div>
    <div class="grid3">${games.map(([t, g]) => {
      const [wT, wP, lT, lP] = g.p >= g.o ? [t, g.p, g.vs, g.o] : [g.vs, g.o, t, g.p];
-     return `<div class="bracket"><div class="m"><div class="lb">${g.p === g.o ? "Tie" : "Won by " + f1(Math.abs(g.p - g.o))}</div><div class="row w">${tlink(sp, wT)}<span class="num">${f1(wP)}</span></div><div class="row">${tlink(sp, lT)}<span class="num">${f1(lP)}</span></div></div></div>`;
+     return `<div class="bracket"><div class="m"><div class="lb gm-lb"><span>${g.p === g.o ? "Tie" : "Won by " + f1(Math.abs(g.p - g.o))}</span>${shareBtn(`game|${sp}|${s}|${wk}|${t}`, "Share this result")}</div><div class="row w">${tlink(sp, wT)}<span class="num">${f1(wP)}</span></div><div class="row">${tlink(sp, lT)}<span class="num">${f1(lP)}</span></div></div></div>`;
    }).join("")}</div>
   </div></section>
   ${(D.playoffs[s] || []).length ? `<section class="band"><div class="wrap"><div class="sec-h"><h2>${esc(s)} playoffs</h2></div>${bracket(sp, D.playoffs[s])}</div></section>` : ""}`;
@@ -811,6 +812,7 @@ function assetValue(sp, i) {
   if (!i.gp && base && base.gp) { avg = base.avg; basis = "healthy"; }
   else if (i.gp && i.gp < need && base && base.gp > i.gp) { avg = (i.avg * i.gp + base.avg * need) / (i.gp + need); basis = "blend"; }
   else if (!i.gp) basis = "none";
+  if (i.lvl != null) { avg = i.lvl; basis = "blend"; }
   const repl = replLevel(sp, i.pos || (p && p.pos) || "");
   const surplus = Math.max(0, avg - repl);
   return {avg, basis, repl, surplus, value: surplus + avg * .08};
@@ -1008,7 +1010,7 @@ function tradeVerdict(sp, t) {
     verdict = "Reversed"; tone = "even"; call = "The commissioner undid this deal within days, so the players went back and nothing changed hands.";
   } else if (t.partial) {
     verdict = t.full ? "Full trade on file" : t.note || Object.keys(t.sides).length < 2 ? "Partial record" : "Pieced together"; tone = "even"; call = t.full ? "Every piece of this one is on file." : "ESPN keeps no full list for this deal, so this is a read on the pieces that can be traced.";
-  } else if (!sides.some(s => s.pieces.length) || total < .01) {
+  } else if ((!t.calc && !sides.some(s => s.pieces.length)) || total < .01) {
     verdict = openPicks.length ? "Jury's out" : "Too early"; tone = "even";
     call = openPicks.length ? "This one is a bet on the future. Nothing in it has been used or played enough to judge." : "Nothing in this deal has a big enough sample to call it.";
   } else if (A.value < leagueBase(sp) * .18 * (DYN(sp) ? FUT : 1)) {
@@ -1026,7 +1028,7 @@ function tradeVerdict(sp, t) {
       : big ? pickOne([DYN(sp) ? "Looking at it today, it isn't close." : "Game for game, it isn't close.", "From where things stand now, this one's a heist.", "The gap is enormous."])
       : pickOne(["A clear edge, but not a fleecing.", "The edge is real, if not decisive.", "Ahead on what it has done and what it still holds, with time to change it."]);
   }
-  if (allSmall && !t.partial && tone === "win" && !small) { verdict = "Early lean: " + A.name; call += " The sample since the deal is tiny, so these numbers lean on each player's full season."; }
+  if (allSmall && !t.calc && !t.partial && tone === "win" && !small) { verdict = "Early lean: " + A.name; call += " The sample since the deal is tiny, so these numbers lean on each player's full season."; }
   const gradeOf = s => {
     if (["Too early", "Jury's out", "Partial record", "Pieced together", "Full trade on file", "Reversed"].includes(verdict)) return "–";
     if (verdict === "Too close to call") return "B";
@@ -1100,7 +1102,7 @@ function fillTake(t, txt) {
   });
   return ok ? out : null;
 }
-function verdictBlock(sp, t) {
+function shownVerdict(sp, t) {
   const v = tradeVerdict(sp, t);
   let tk = (DB.takes || {})[`${sp}:${t.id}`];
   // a hand-written take names the side it was written for (w); if the nightly numbers have since flipped the
@@ -1112,6 +1114,10 @@ function verdictBlock(sp, t) {
   const verdict = tk && tk.v || v.verdict;
   const grades = tk && tk.g ? Object.fromEntries(ids.map((tm, k) => [tm, tk.g[k]])) : v.grades;
   const tone = tk && tk.v ? "win" : v.tone;
+  return {v, tk, verdict, grades, tone};
+}
+function verdictBlock(sp, t) {
+  const {v, tk, verdict, grades, tone} = shownVerdict(sp, t);
   const line = n => [...n.s.pieces.map(x => `<span class="vd-p"><b>${esc(x.i.n)}</b>${x.basis === "none" ? " no games" : ` ${f1(x.avg)}/g`}<i>${x.basis === "none" ? "" : `${x.avg - x.repl >= 0 ? "+" : "−"}${f1(Math.abs(x.avg - x.repl))} vs ${esc(x.i.pos || "")} norm`}${x.basis === "healthy" ? " · when healthy" : x.basis === "blend" ? ` · ${x.i.gp} gp, blended` : x.i.gp ? ` · ${x.i.gp} gp` : ""}${v.dyn && x.age != null ? ` · age ${Math.floor(x.age)}${x.avg ? ` · 5-yr ${x.f5 >= 1.03 ? "▲" : x.f5 <= .97 ? "▼" : "▬"}${x.f5 >= 1.03 || x.f5 <= .97 ? Math.round(Math.abs(x.f5 - 1) * 100) + "%" : " steady"}` : ""}` : ""}</i></span>`), ...n.s.open.map(i => `<span class="vd-p"><b>${esc(i.season)} ${ord(i.round)}</b> <i>pick to come</i></span>`), ...(n.s.faab ? [`<span class="vd-p"><b>$${n.s.faab}</b> <i>FAAB</i></span>`] : [])].join("");
   return `<details class="verdict ${tone}"><summary><span class="vd-k">Trade overview</span><span class="vd-v">${esc(verdict)}</span><span class="vd-g">${Object.entries(grades).map(([tm, g]) => `<span class="vd-gr" data-tip="${esc(team(sp, tm).name)}">${logo(sp, tm)}<b>${g}</b></span>`).join("")}</span></summary>
    <div class="vd-body"><p class="vd-call"><b>The JRMN desk:</b> ${linkNames(sp, tk ? esc(tk.t) : esc(v.call) + " " + v.bottom)}</p>
@@ -1125,15 +1131,16 @@ function tradeCard(sp, t) {
   const val = items => items.reduce((a, i) => a + (i.tot || 0), 0);
   const tot = sides.reduce((a, [, it]) => a + val(it), 0) || 1;
   const d = new Date(t.day + "T12:00:00");
-  return `<article class="trade"><div class="th"><span>${d.toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"})}</span><span>${sides.length}-team trade</span></div><div class="sides">${sides.map(([tm, items]) => `<div class="side">${tlink(sp, tm)}<div class="gets">Received</div>${items.map(i => assetLine(sp, i)).join("") || '<div class="dim small">Nothing</div>'}<div class="meter" data-tip="<b>${esc(team(sp, tm).name)}</b>${f0(val(items))} fantasy points produced since by what they received"><i style="width:${val(items) / tot * 100}%"></i></div><div class="small dim" style="margin-top:4px">${f0(val(items))} pts produced since</div></div>`).join("")}</div>${verdictBlock(sp, t)}</article>`;
+  return `<article class="trade"><div class="th"><span>${d.toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"})}</span><span class="th-r">${sides.length}-team trade${shareBtn(`trade|${sp}|${t.id}`, "Share this trade")}</span></div><div class="sides">${sides.map(([tm, items]) => `<div class="side">${tlink(sp, tm)}<div class="gets">Received</div>${items.map(i => assetLine(sp, i)).join("") || '<div class="dim small">Nothing</div>'}<div class="meter" data-tip="<b>${esc(team(sp, tm).name)}</b>${f0(val(items))} fantasy points produced since by what they received"><i style="width:${val(items) / tot * 100}%"></i></div><div class="small dim" style="margin-top:4px">${f0(val(items))} pts produced since</div></div>`).join("")}</div>${verdictBlock(sp, t)}</article>`;
 }
 function partialCard(sp, t) {
   const sides = Object.entries(t.sides);
   const d = new Date(t.day + "T12:00:00");
-  return `<article class="trade"><div class="th"><span>${d.toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"})}</span><span>${t.full ? "Full trade" : "Pieces traced"}</span></div><div class="sides">${sides.map(([tm, items]) => `<div class="side">${tlink(sp, tm)}<div class="gets">Received</div>${items.map(i => `<div class="asset"><div><b>${plink(sp, i.pid, i.n)}</b> <span class="dim small">${esc(i.pos)}</span><small>${f1(i.avg)} per game in 2026 · ${f0(i.tot)} season points</small></div><div class="v">${f0(i.tot)}</div></div>`).join("") || '<div class="dim small">Nothing</div>'}</div>`).join("") || `<div class="side dim small">This deal went through, but which players were in it can't be told for sure.</div>`}</div>${t.note ? `<p class="small dim" style="margin:0;padding:0 16px 12px">${linkNames(sp, esc(t.note))}</p>` : ""}${sides.length ? verdictBlock(sp, t) : ""}</article>`;
+  return `<article class="trade"><div class="th"><span>${d.toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"})}</span><span class="th-r">${t.full ? "Full trade" : "Pieces traced"}${sides.length > 1 ? shareBtn(`trade|${sp}|${t.id}`, "Share this trade") : ""}</span></div><div class="sides">${sides.map(([tm, items]) => `<div class="side">${tlink(sp, tm)}<div class="gets">Received</div>${items.map(i => `<div class="asset"><div><b>${plink(sp, i.pid, i.n)}</b> <span class="dim small">${esc(i.pos)}</span><small>${f1(i.avg)} per game in 2026 · ${f0(i.tot)} season points</small></div><div class="v">${f0(i.tot)}</div></div>`).join("") || '<div class="dim small">Nothing</div>'}</div>`).join("") || `<div class="side dim small">This deal went through, but which players were in it can't be told for sure.</div>`}</div>${t.note ? `<p class="small dim" style="margin:0;padding:0 16px 12px">${linkNames(sp, esc(t.note))}</p>` : ""}${sides.length ? verdictBlock(sp, t) : ""}</article>`;
 }
-function lgTrades(sp, head) {
-  const D = L(sp);
+function lgTrades(sp, head, one) {
+  const D = L(sp), only = one && D.trades.find(t => t.id === one);
+  if (only) return head("Trade", "One deal from the trade vault.") + `<section class="band"><div class="wrap"><div class="ctop">${tradeTabs(sp, 0) || `<a href="#${sp}-trades">All trades</a>`}</div>${tradeCard(sp, only).replace('<details class="verdict', '<details open class="verdict')}<p><a href="#${sp}-trades">See all ${D.trades.length} trades</a></p></div></section>`;
   const ft = STATE[sp + "tt"] || "all", fs = STATE[sp + "ts"] || "all", q = (STATE[sp + "tq"] || "").toLowerCase();
   const list = D.trades.filter(t => (ft === "all" || t.sides[ft]) && (fs === "all" || t.day.slice(0, 4) === fs || t.s === fs) &&
     (!q || Object.values(t.sides).flat().some(i => (i.n || "").toLowerCase().includes(q))));
@@ -1149,7 +1156,7 @@ function lgTrades(sp, head) {
   const intro = sp === "mlb" ? `All ${D.trades.length} trades of the 2026 season. Who went where was checked against every day's rosters. Points are for the full 2026 season, because baseball has no game-by-game log here.` : `All ${D.trades.length} trades in league history. Under each side is the fantasy production of everything it received since the deal, from game logs, wherever those players went next.`;
   return head("Trade vault", intro) + `
   <section class="band"><div class="wrap">
-   <div class="sec-h"><h2>${list.length} trade${list.length === 1 ? "" : "s"}</h2><div class="controls">
+   ${DYN(sp) ? `<div class="ctop">${tradeTabs(sp, 0)}</div>` : ""}<div class="sec-h"><h2>${list.length} trade${list.length === 1 ? "" : "s"}</h2><div class="controls">
     <select id="tteam" aria-label="Team"><option value="all">All teams</option>${tms.map(t => `<option value="${esc(t)}" ${ft === t ? "selected" : ""}>${tname(sp, t)}</option>`).join("")}</select>
     <select id="tseas" aria-label="Season"><option value="all">All seasons</option>${D.seasons.map(s => `<option ${fs === s ? "selected" : ""}>${s}</option>`).join("")}</select>
     <input type="search" id="tq" placeholder="Search a player" value="${esc(STATE[sp + "tq"] || "")}" aria-label="Search a player">
@@ -1419,7 +1426,7 @@ function openPick(sp, y, r, orig) {
   const row = i => is(i) ? `<div class="pk-this"><span class="pk-tag">This pick</span>${assetLine(sp, i)}</div>` : assetLine(sp, i);
   d.innerHTML = `<div class="pk-top"><div><p class="small dim">${esc(y)} draft · ${p ? `pick #${p.no}` : `round ${r}`} · traded ${list.length === 1 ? "once" : list.length === 2 ? "twice" : list.length + " times"}</p><h2 id="pkh">${p ? plink(sp, p.pid, p.n) : `${esc(y)} ${ord(+r)}-round pick`}</h2>${p ? `<p class="small dim">${esc(p.pos)} · ${l.gp ? `${f1(l.tot / l.gp)} per game over ${l.gp} games` : "no games yet"}</p>` : ""}</div><button type="button" id="pkx">Close</button></div>
    <div class="pk-body"><div class="pk-own"><div><small>Original owner</small><span class="tpc">${logo(sp, orig)}<span>${tname(sp, orig)}</span></span></div><i aria-hidden="true">→</i><div><small>${p ? "Used by" : "Owned by"}</small><span class="tpc">${logo(sp, owner)}<span>${tname(sp, owner)}</span></span></div></div>
-   ${list.map((t, k) => `<article class="trade"><div class="th"><span>${dayTxt(t.day)}</span><span>${t.reversed ? "Reversed" : list.length > 1 ? `Trade ${k + 1} of ${list.length}` : "The trade"}</span></div><div class="sides">${Object.entries(t.sides).sort(([, a], [, b]) => b.some(is) - a.some(is)).map(([tm, a]) => `<div class="side">${tlink(sp, tm)}<div class="gets">Received</div>${[...a].sort((m, n) => is(n) - is(m)).map(row).join("") || '<div class="dim small">Nothing</div>'}</div>`).join("")}</div>${verdictBlock(sp, t)}</article>`).join("")}</div>`;
+   ${list.map((t, k) => `<article class="trade"><div class="th"><span>${dayTxt(t.day)}</span><span class="th-r">${t.reversed ? "Reversed" : list.length > 1 ? `Trade ${k + 1} of ${list.length}` : "The trade"}${shareBtn(`trade|${sp}|${t.id}`, "Share this trade")}</span></div><div class="sides">${Object.entries(t.sides).sort(([, a], [, b]) => b.some(is) - a.some(is)).map(([tm, a]) => `<div class="side">${tlink(sp, tm)}<div class="gets">Received</div>${[...a].sort((m, n) => is(n) - is(m)).map(row).join("") || '<div class="dim small">Nothing</div>'}</div>`).join("")}</div>${verdictBlock(sp, t)}</article>`).join("")}</div>`;
   hideTip(); document.documentElement.classList.add("noscroll"); d.showModal(); d.scrollTop = 0; $("#pkx").focus({preventScroll: true});
 }
 document.addEventListener("click", e => { const el = e.target.closest("[data-pick]"); if (el) openPick(location.hash.slice(1).split("-")[0], ...el.dataset.pick.split("|")); });
@@ -1610,7 +1617,7 @@ function playerPage(sp, pid) {
   return `<section class="hero band">${ART(sp)}<div class="wrap phead ${p.pic ? "photo" : ""}">${p.pic ? `<div class="pshot ps-${sp}">${nowT && team(sp, nowT).logo ? `<img class="plogo" src="${esc(team(sp, nowT).logo)}" alt="">` : ""}<img class="pface" src="img/players/${sp}-${esc(pid)}.webp?v=${esc(p.pic)}" alt="${esc(p.n)}" onerror="packPhoto(this, '${sp}-${esc(pid)}', ${+pid % 48})"></div>` : ""}<div class="puni">${jersey(sp, nowT, p.num)}</div><div class="pinfo">
     <p class="kick">${[p.pos, p.tm, p.age ? "Age " + p.age : "", p.exp != null && sp !== "mlb" ? (p.exp ? `${ord(p.exp + 1)} season` : "Rookie") : ""].filter(Boolean).map(esc).join(" · ")}</p>
     <h1>${esc(p.n)}</h1>
-    <div class="pills">${cur ? `<a class="pill pteam" href="#${sp}-team-${esc(cur.t)}">${logo(sp, cur.t)} ${tname(sp, cur.t)}</a>` : `<span class="pill">Free agent</span>`}${p.inj ? `<span class="pill">${esc(p.inj)}</span>` : ""}${first?.pick ? `<span class="pill">${esc(first.pick[0])}: ${ord(first.pick[2])} overall</span>` : ""}<span class="pill">${tms.length} JRMN team${tms.length === 1 ? "" : "s"}</span><a class="pill pteam" href="#${sp}-compare-${esc(pid)}">Compare ⇄</a></div>
+    <div class="pills">${cur ? `<a class="pill pteam" href="#${sp}-team-${esc(cur.t)}">${logo(sp, cur.t)} ${tname(sp, cur.t)}</a>` : `<span class="pill">Free agent</span>`}${p.inj ? `<span class="pill">${esc(p.inj)}</span>` : ""}${first?.pick ? `<span class="pill">${esc(first.pick[0])}: ${ord(first.pick[2])} overall</span>` : ""}<span class="pill">${tms.length} JRMN team${tms.length === 1 ? "" : "s"}</span><a class="pill pteam" href="#${sp}-compare-${esc(pid)}">Compare ⇄</a><button type="button" class="pill shp" data-share="player|${sp}|${esc(pid)}">${SHARE_ICON}Share</button></div>
     ${p.pos === "DEF" && !all.length ? `<p class="lead" style="margin-top:18px">Team defenses have no game log here, so this page shows only who has owned them.</p>` : `<div class="tiles" style="margin-top:18px">${tiles.join("")}</div>`}</div></div></section>
   ${p.ac.length ? `<section class="band alt"><div class="wrap"><div class="sec-h"><h2>Accolades</h2></div><div class="acs">${p.ac.map(a => `<div class="ac ${a[0]}"><span class="aci" aria-hidden="true">${a[0] === "champ" ? realTrophy(sp, 46) : ACI[a[0]]}</span><div><b>${esc(a[2])}</b><small>${a[1] ? esc(a[1]) + " · " : ""}${esc(a[3])}</small></div></div>`).join("")}</div></div></section>` : ""}
   <section class="band"><div class="wrap"><div class="sec-h"><h2>Season history</h2><p>One line per season. Open a season for each team, trade and pickup.${sp === "nba" ? " A lock is a week where one of his games counted for his team, locked in or left in." : ""}</p></div>
@@ -2366,6 +2373,7 @@ function playerItems(sp) {
 function pageItems() {
   const out = [["home", "Home"], ["owners", "Owners"], ["owners-rivals", "Rivalries"], ["owners-trophies", "Trophy room"], ["games", "Games"]].map(([h, n]) => ({h, n, sub: "Page"}));
   for (const s of ["poker", ...SPORTS]) for (const [h, n] of SUBS[s]) out.push({h, n: `${s === "poker" ? "Poker" : SPORT[s].label}: ${n}`, sub: "Page"});
+  for (const sp of ["nba", "nfl"]) out.push({h: sp + "-calc", n: `${SPORT[sp].label}: Trade calculator`, sub: "Page"});
   for (const sp of SPORTS) for (const t of Object.keys(L(sp).teams)) out.push({h: `${sp}-team-${t}`, n: team(sp, t).name, sub: `${SPORT[sp].label} team · ${team(sp, t).owner}`, x: team(sp, t).owner, sp, t, kind: 0});
   DB.owners.forEach((o, i) => out.push({h: `owner-${i}`, n: ownerLabel(o), sub: "Owner", x: o.name, kind: 0}));
   DB.poker.people.filter(p => pokerOwner(p.id) < 0).forEach(p => out.push({h: "poker-players", n: p.full, sub: "Poker player", x: p.id, kind: 1}));
@@ -2460,6 +2468,221 @@ function lgCompare(sp, head, a, b) {
   <section class="band"><div class="wrap"><div class="sec-h"><h2>How they got here</h2></div><div class="grid2">${hist(S[0])}${hist(S[1])}</div></div></section>`;
 }
 window.cmpPhoto = (img, key, n) => { img.onerror = () => img.remove(); const f = `data/photos-${String(n).padStart(2, "0")}.json`; (PACKS[f] = PACKS[f] || fetch(f).then(r => { if (!r.ok) throw 0; return r.json(); })).then(j => { if (!j[key]) throw 0; img.src = "data:image/webp;base64," + j[key]; }).catch(() => img.remove()); };
+
+// ===================== TRADE CALCULATOR =====================
+// A made-up trade is run through the same tradeVerdict as the real ones (t.calc only turns off the "too early" rules, since nothing in it has been played).
+// The address holds the whole deal: #nba-calc-<team>_<piece>_<piece>-<team>_<piece>; a pick is k2028r1o2 (season, round, original team). Pieces are what that team SENDS.
+const calcPicks = (sp, tm) => {
+  const D = L(sp), y0 = +curSeason(sp) + 1, out = [];
+  for (const y of [y0, y0 + 1, y0 + 2]) { if (D.drafts[y]) continue; for (let r = 1; r <= (D.draft_rounds || 3); r++) for (const o of Object.keys(D.teams)) if ((D.future_picks?.[y]?.[r]?.[o] || o) === tm) out.push(`k${y}r${r}o${o}`); }
+  return out;
+};
+function calcPiece(sp, tok) {
+  const m = /^k(\d{4})r(\d)o(\w+)$/.exec(tok);
+  if (m) return {k: "pick", season: m[1], round: +m[2], orig: m[3]};
+  const p = player(sp, tok), ys = Object.keys(p.l).sort(), c = p.l[curSeason(sp)] || {gp: 0, avg: 0}, need = Math.max(3, Math.round((L(sp).min_games || 5) / 2));
+  const prev = p.l[ys.filter(y => y !== curSeason(sp)).pop()] || {gp: 0};
+  // a handful of games this season is blended with last season, the same way the trade overviews treat a small sample
+  const lvl = c.gp && c.gp < need && prev.gp > c.gp ? (c.avg * c.gp + prev.avg * need) / (c.gp + need) : null;
+  return {k: "p", pid: tok, n: p.n, pos: p.pos, gp: 0, tot: 0, avg: 0, ...(lvl != null ? {lvl} : {})};
+}
+const calcTrade = (sp, [a, b], [ta, tb]) => {
+  const w = Math.max(0, ...Object.values(L(sp).grid[curSeason(sp)] || {}).flatMap(x => Object.keys(x).map(Number))) + 1, side = (toks, to) => toks.map(k => { const i = calcPiece(sp, k); return i.k === "p" ? {...i, now: to} : i; });
+  return {id: ["calc", a, ...ta, "to", b, ...tb].join("_"), calc: true, s: curSeason(sp), w, day: new Date().toISOString().slice(0, 10), ms: Date.now(), sides: {[a]: side(tb, a), [b]: side(ta, b)}};
+};
+// one piece on its own, as a share of the most valuable player in the league (100)
+const WORTH = {};
+function worthRaw(sp, tok) { const k = sp + tok; if (!(k in WORTH)) { const i = calcPiece(sp, tok); WORTH[k] = todayValue(sp, {id: "one_" + tok, ms: Date.now(), sides: {x: [i.k === "p" ? {...i, now: "x"} : i]}}, "x").v; } return WORTH[k]; }
+const worthMax = sp => WORTH[sp + "*"] = WORTH[sp + "*"] || Math.max(...Object.values(L(sp).rosters).flat().map(p => worthRaw(sp, p)));
+const worth = (sp, tok) => Math.round(worthRaw(sp, tok) / worthMax(sp) * 100);
+const calcPickTxt = (sp, i, tm) => [`${i.season} ${ord(i.round)}-round pick`, i.orig === tm ? "Own pick" : `From ${team(sp, i.orig).name}`];
+function calcRead(sp, T, P) {
+  const t = calcTrade(sp, T, P), v = tradeVerdict(sp, t), base = leagueBase(sp), S = T.map(tm => v.sides.find(s => s.tm === tm));
+  const [x, y] = S.map(s => s.value), hi = Math.max(x, y), m = hi ? (hi - Math.min(x, y)) / hi : 0, win = v.win === "=" ? -1 : T.indexOf(v.win);
+  // this season only, with time he is expected to miss taken off
+  const now = S.map(s => s.pieces.map(p => p.value * (1 - (injOutlook(sp, p.i.pid)?.miss || 0))).sort((a, b) => b - a).reduce((a, q, k) => a + q * (DEPTH[k] ?? .05), 0));
+  const nm = win < 0 ? "" : team(sp, T[win]).name, tiny = hi < base * .05;
+  const title = tiny ? "Nothing much here" : win < 0 ? "Fair trade" : m > .5 && (hi - Math.min(x, y)) / base / FUT > .3 ? `Lopsided: ${nm} win big` : m < .3 ? `Slight edge: ${nm}` : `${nm} win this one`;
+  return {t, v, S, val: [x, y], now, win, m, title, tiny, pts: [x, y].map(q => Math.round(q / worthMax(sp) * 100))};
+}
+function calcFix(sp, T, P, r) {                                // one more piece from the side that's ahead that would even it out
+  if (r.win < 0 || r.tiny) return [];
+  const w = r.win, l = 1 - w, from = T[w];                       // the winner sends one more piece to the other side
+  const out = [...(L(sp).rosters[from] || []), ...calcPicks(sp, from)].filter(k => !P[w].includes(k)).map(k => { const Q = [...P]; Q[w] = [...P[w], k]; const q = calcRead(sp, T, Q); return {k, q, d: Math.abs(q.val[0] - q.val[1]) / Math.max(...q.val, .01)}; })
+    .filter(z => z.q.win < 0).sort((a, b) => a.d - b.d);
+  const pick = out.find(z => z.k[0] === "k"), top = out.slice(0, 3);
+  if (pick && !top.includes(pick)) top[Math.min(2, top.length)] = pick;
+  return top;
+}
+function calcSheet(sp, tm, chosen, done) {                     // choose pieces: players by trade value, then picks
+  let d = $("#cpick"); if (!d) { d = document.createElement("dialog"); d.id = "cpick"; d.className = "sheet"; d.setAttribute("aria-labelledby", "cph"); document.body.appendChild(d); }
+  const on = new Set(chosen), ros = [...(L(sp).rosters[tm] || [])].sort((a, b) => worthRaw(sp, b) - worthRaw(sp, a)), pk = calcPicks(sp, tm);
+  const row = k => { const i = calcPiece(sp, k), p = i.pid && player(sp, i.pid), c = p && p.l[curSeason(sp)], [a, b] = p ? [i.n, [i.pos, p.age ? "age " + p.age : "", c?.gp ? f1(c.avg) + " per game" : "no games this season", p.inj].filter(Boolean).join(" · ")] : calcPickTxt(sp, i, tm);
+    return `<li><button type="button" data-k="${esc(k)}" aria-pressed="${on.has(k)}"><span class="ck" aria-hidden="true"></span><span><b>${esc(a)}</b><small>${esc(b)}</small></span><span class="num">${worth(sp, k)}</span></button></li>`; };
+  d.innerHTML = `<div class="pk-top"><div><h2 id="cph">${tname(sp, tm)} send</h2><p class="small dim">Tap to add or remove. The number is trade value.</p></div><button type="button" class="shx">Done</button></div>
+   <div class="cp-b"><input type="search" placeholder="Find a player or pick" aria-label="Find a player or pick" autocomplete="off"><h3>Players</h3><ul>${ros.map(row).join("")}</ul><h3>Draft picks</h3><ul>${pk.map(row).join("") || '<li class="dim">No picks left</li>'}</ul></div>`;
+  const q = d.querySelector("input"); q.oninput = () => { const w = plain(q.value); d.querySelectorAll("li").forEach(l => { l.hidden = !!w && !plain(l.textContent).includes(w); }); };
+  d.onclick = e => { const b = e.target.closest("[data-k]"); if (b) { const k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k); b.setAttribute("aria-pressed", on.has(k)); } else if (e.target === d || e.target.closest(".shx")) d.close(); };
+  d.onclose = () => { unlockScroll(); done([...on]); };
+  document.documentElement.classList.add("noscroll"); d.showModal(); d.scrollTop = 0; d.querySelector(".shx").focus({preventScroll: true});
+}
+const unlockScroll = () => { if (!document.querySelector("dialog[open]")) document.documentElement.classList.remove("noscroll"); };
+const tradeTabs = (sp, on) => DYN(sp) ? `<nav class="seg tseg" aria-label="Trades"><a href="#${sp}-trades" ${on ? "" : 'aria-current="page"'}>All trades</a><a href="#${sp}-calc" ${on ? 'aria-current="page"' : ""}>Trade calculator</a></nav>` : "";
+function lgCalc(sp, head, a = "", b = "") {
+  const D = L(sp), T = [], P = [];
+  [a, b].forEach((arg, i) => { const [t, ...k] = String(arg || "").split("_"); T[i] = D.teams[t] && !T.includes(t) ? t : ""; const own = T[i] ? new Set([...(D.rosters[t] || []), ...calcPicks(sp, t)]) : new Set(); P[i] = [...new Set(k)].filter(x => own.has(x)); });
+  const lost = [a, b].reduce((n, arg, i) => n + new Set(String(arg || "").split("_").slice(1)).size - P[i].length, 0);
+  const go = (t, p) => { const h = `${sp}-calc-${t.map((x, i) => [x || "0", ...p[i]].join("_")).join("-")}`, n = NAVSTACK[NAVSTACK.length - 1]; if (n) n.h = h; history.replaceState({jrmn: 1}, "", "#" + h); route.keep = true; route(); };
+  const ready = T[0] && T[1] && P[0].length + P[1].length > 0, full = ready && P[0].length && P[1].length, r = full ? calcRead(sp, T, P) : null, fix = r ? calcFix(sp, T, P, r) : [];
+  after(() => {
+    document.querySelectorAll("[data-ct]").forEach(s => s.onchange = () => { const i = +s.dataset.ct, t = [...T], p = [...P]; t[i] = s.value; p[i] = []; go(t, p); });
+    document.querySelectorAll("[data-ca]").forEach(x => x.onclick = () => { const i = +x.dataset.ca; calcSheet(sp, T[i], P[i], k => { const p = [...P]; p[i] = [...P[i].filter(z => k.includes(z)), ...k.filter(z => !P[i].includes(z))]; go(T, p); }); });
+    document.querySelectorAll("[data-cx]").forEach(x => x.onclick = () => { const [i, k] = x.dataset.cx.split("|"), p = [...P]; p[i] = p[i].filter(z => z !== k); go(T, p); });
+    document.querySelectorAll("[data-cf]").forEach(x => x.onclick = () => { const p = [...P]; p[r.win] = [...p[r.win], x.dataset.cf]; go(T, p); });
+    const c = $("#cclear"); if (c) c.onclick = () => go(["", ""], [[], []]);
+  });
+  const piece = (k, i) => { const z = calcPiece(sp, k), p = z.pid && player(sp, z.pid), c = p && p.l[curSeason(sp)], [n, sub] = p ? [plink(sp, z.pid, z.n), esc([z.pos, p.age ? "age " + p.age : "", c?.gp ? f1(c.avg) + " per game" : "no games this season"].filter(Boolean).join(" · "))] : calcPickTxt(sp, z, T[i]).map(esc);
+    return `<li><span><b>${n}</b>${p?.inj ? ` <span class="tag inj">${esc(p.inj)}</span>` : ""}<small>${sub}</small></span><span class="num">${worth(sp, k)}</span><button type="button" data-cx="${i}|${esc(k)}" aria-label="Remove ${esc(z.n || pickName(sp, z))}">✕</button></li>`; };
+  const col = i => `<div class="cc"><div class="cc-h">${T[i] ? logo(sp, T[i], "lg") : '<span class="logo lg" aria-hidden="true">?</span>'}<div><label class="small dim" for="ct${i}">${i ? "Second" : "First"} team</label><select id="ct${i}" data-ct="${i}"><option value="">Choose a team</option>${D.tables[curSeason(sp)].map(x => x.t).filter(t => t !== T[1 - i]).map(t => `<option value="${esc(t)}" ${t === T[i] ? "selected" : ""}>${tname(sp, t)}</option>`).join("")}</select></div></div>
+   ${T[i] ? `<p class="gets">${tname(sp, T[i])} send</p><ul class="cc-l">${P[i].map(k => piece(k, i)).join("")}</ul><button type="button" class="cc-add" data-ca="${i}">${P[i].length ? "Add or change pieces" : "Choose players and picks"}</button>` : `<p class="dim small">Pick a team to see its roster and draft picks.</p>`}</div>`;
+  let res = "";
+  if (r) {
+    const bar = (lab, v) => { const s = v[0] + v[1] || 1, q = v[0] / s * 100; return `<div class="cbar"><p>${lab}</p><div class="cb-t" role="img" aria-label="${esc(team(sp, T[0]).name)} ${Math.round(q)} percent, ${esc(team(sp, T[1]).name)} ${100 - Math.round(q)} percent"><i style="width:${q}%"></i></div><div class="cb-l"><span>${tname(sp, T[0])} get ${Math.round(q)}%</span><span>${100 - Math.round(q)}% ${tname(sp, T[1])}</span></div></div>`; };
+    const line = (s, i) => { const st = s.st || {}, o = r.S[1 - i], best = s.tv.rows.slice().sort((p, q) => q.fut - p.fut)[0], n = P[1 - i].filter(k => k[0] !== "k").length - P[i].filter(k => k[0] !== "k").length;
+      const bits = [best ? `Best piece: ${esc(best.i.n || pickName(sp, best.i))}.` : "", s.avgAge != null && o.avgAge != null && Math.abs(s.avgAge - o.avgAge) >= 1 ? `Gets ${s.avgAge > o.avgAge ? "older" : "younger"}: average age ${f0(o.avgAge)} out, ${f0(s.avgAge)} in.` : "", n > 0 ? `Needs ${n} open roster spot${n > 1 ? "s" : ""}.` : ""];
+      const fit = (st.k === "win" && s.dir === "buy") || (st.k === "build" && s.dir === "sell") ? "The deal fits where they are." : (st.k === "win" && s.dir === "sell") || (st.k === "build" && s.dir === "buy") ? "An unusual direction for where they are." : "";
+      return `<div class="cres-t"><div class="cres-h">${logo(sp, s.tm, "lg")}<div><b>${esc(s.name)}</b>${st.label ? `<small>${esc(st.label)}${st.rank ? `, ${ord(st.rank)} of ${st.n}` : ""}</small>` : ""}</div><span class="num cg">${r.tiny ? "–" : r.v.grades[s.tm]}</span></div><p>${linkNames(sp, bits.concat(fit).filter(Boolean).join(" "))}</p></div>`; };
+    const live = phase(sp) === "regular", tot = r.now[0] + r.now[1], share = live && tot > leagueBase(sp) * .1;
+    const more = T.findIndex((_, i) => P[1 - i].length > P[i].length);
+    res = `<section class="band alt" id="cres"><div class="wrap"><div class="cres"><div class="cres-top"><div><p class="small dim">Trade idea, judged like the trade overviews</p><h2>${esc(r.title)}</h2></div><button type="button" class="shb" data-share="calc|${sp}">${SHARE_ICON}Share this idea</button></div>
+     <div class="cres-g">${r.S.map(line).join("")}</div>
+     ${bar("Overall value over the next five years", r.val)}${share ? bar("Help this season only, injuries included", r.now) : ""}
+     ${more >= 0 && r.win === 1 - more ? `<p class="small dim">${tname(sp, T[more])} get more pieces, but each extra piece counts for less because only so many can start.</p>` : ""}
+     ${r.win >= 0 && !r.tiny ? `<div class="cfix"><h3>What would even it out</h3>${fix.length ? `<p class="small dim">Tap one and ${tname(sp, T[r.win])} add it to the deal.</p><div class="cfix-l">${fix.map(z => { const i = calcPiece(sp, z.k); return `<button type="button" data-cf="${esc(z.k)}"><span>+ ${esc(i.n || pickName(sp, i))}</span><small>value ${worth(sp, z.k)}</small></button>`; }).join("")}</div>` : `<p class="small dim">No single extra piece from ${tname(sp, T[r.win])} balances it. Try taking something out instead.</p>`}</div>` : ""}
+     </div></div></section>`;
+  } else if (T[0] && T[1]) res = `<section class="band alt"><div class="wrap"><p class="dim" style="margin:0">Add at least one piece from each team to see the grades.</p></div></section>`;
+  return head("Trade calculator", "Build a trade between any two teams and see how it grades out. Just for fun: nothing here is a real offer.") + `
+  <section class="band"><div class="wrap"><div class="ctop">${tradeTabs(sp, 1)}${T[0] || T[1] ? '<button type="button" id="cclear" class="linkish">Start over</button>' : ""}</div>${lost > 0 && (T[0] || T[1]) && a ? `<p class="small dim">Some pieces in this link have changed teams since, so they were left out.</p>` : ""}<div class="cgrid">${col(0)}${col(1)}</div></div></section>${res}
+  <section class="band"><div class="wrap"><details class="how"><summary>How does it grade?</summary><p>It uses the same formula as the trade overviews. Players are valued on their points per game against a typical player at their position, carried over the next five years on an age curve, with serious injuries counted. Picks are valued by round and year. The trade value number compares one piece with the most valuable player in the league, who is 100. The best piece in a deal counts in full and each extra one counts for less, so a pile of bench players doesn't add up to a star.</p></details></div></section>`;
+}
+
+// ===================== SHARE IMAGES =====================
+const SITE_URL = "https://shnis.github.io/jrmn/";
+const SHARE_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>`;
+const shareBtn = (what, label) => `<button type="button" class="shi" data-share="${esc(what)}" aria-label="${esc(label)}" title="Share">${SHARE_ICON}</button>`;
+const loadImg = src => new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+async function faceImg(sp, pid, pic) {
+  const key = `${sp}-${pid}`, i = pic && await loadImg(`img/players/${key}.webp?v=${pic}`); if (i || !pic) return i;
+  const f = `data/photos-${String(+pid % 48).padStart(2, "0")}.json`;
+  try { const j = await (PACKS[f] = PACKS[f] || fetch(f).then(r => { if (!r.ok) throw 0; return r.json(); })); return j[key] ? loadImg("data:image/webp;base64," + j[key]) : null; } catch (e) { return null; }
+}
+const SW = 1080, SP = 60;
+// small drawing kit: every text call shrinks or cuts to fit its width
+function kit(x) {
+  const K = {x, font: (z, ff = "DM Sans", wt = 700) => { x.font = `${wt} ${z}px "${ff}", system-ui, sans-serif`; },
+    text(s, X, Y, z, o = {}) { s = String(s ?? ""); const ff = o.ff || "DM Sans", wt = o.wt || (ff === "DM Sans" ? 700 : 400), min = o.min || z * .6; x.textAlign = o.al || "left"; x.fillStyle = o.c || "#fff"; K.font(z, ff, wt);
+      while (o.max && x.measureText(s).width > o.max && z > min) K.font(--z, ff, wt);
+      if (o.max && x.measureText(s).width > o.max) { while (s.length > 1 && x.measureText(s + "…").width > o.max) s = s.slice(0, -1); s = s.trimEnd() + "…"; }
+      x.fillText(s, X, Y); return x.measureText(s).width; },
+    wrap(s, max, z, ff = "DM Sans", wt = 500) { K.font(z, ff, wt); const out = []; let l = ""; for (const w of String(s).split(/\s+/)) { const t = l ? l + " " + w : w; if (x.measureText(t).width > max && l) { out.push(l); l = w; } else l = t; } if (l) out.push(l); return out; },
+    box(X, Y, w, h, r, c) { x.fillStyle = c; x.beginPath(); x.roundRect(X, Y, w, h, r); x.fill(); },
+    logo(im, n, X, Y, d, ring) { x.save(); x.beginPath(); x.arc(X + d / 2, Y + d / 2, d / 2, 0, 7); x.fillStyle = "#3b1d91"; x.fill(); x.clip(); if (im) { const k = Math.max(d / im.width, d / im.height); x.drawImage(im, X + (d - im.width * k) / 2, Y + (d - im.height * k) / 2, im.width * k, im.height * k); } x.restore(); if (!im) K.text(initials(n), X + d / 2, Y + d * .64, d * .4, {al: "center"}); if (ring) { x.strokeStyle = ring; x.lineWidth = 6; x.beginPath(); x.arc(X + d / 2, Y + d / 2, d / 2, 0, 7); x.stroke(); } }};
+  return K;
+}
+// draw(K, y0) paints the body and returns where it ended; it runs once to measure and once for real
+async function shareImage(kick, draw) {
+  await Promise.all(['400 40px "Archivo Black"', '400 40px Anton', '400 40px Yellowtail', '500 30px "DM Sans"', '700 30px "DM Sans"', '800 30px "DM Sans"'].map(f => document.fonts.load(f, "Jörmungandr 123 čćşğūņžšđ"))).catch(() => {});
+  const top = 176, foot = 96, c = document.createElement("canvas"); c.width = SW; c.height = 60;
+  const end = draw(kit(c.getContext("2d")), top), H = Math.max(1080, Math.ceil(end + foot + 24)); c.height = H;
+  const x = c.getContext("2d"), K = kit(x), g = x.createLinearGradient(0, 0, 300, H); g.addColorStop(0, "#4a20b8"); g.addColorStop(.45, "#2a1068"); g.addColorStop(1, "#14082f"); x.fillStyle = g; x.fillRect(0, 0, SW, H);
+  x.strokeStyle = "rgba(255,255,255,.05)"; x.lineWidth = 6; for (const r of [170, 420]) { x.beginPath(); x.arc(SW - 60, H - 40, r, 0, 7); x.stroke(); }
+  x.textAlign = "left"; x.lineJoin = "round"; K.font(78, "Yellowtail", 400);
+  for (const [w, s] of [[18, "#15101d"], [10, "#fff"]]) { x.strokeStyle = s; x.lineWidth = w; x.strokeText("Jörmungandr", SP, 108); }
+  const wg = x.createLinearGradient(0, 50, 0, 125); wg.addColorStop(0, "#c9b3ff"); wg.addColorStop(.55, "#8b5cff"); wg.addColorStop(1, "#5b2bd6"); x.fillStyle = wg; x.fillText("Jörmungandr", SP, 108);
+  K.text(kick[0], SW - SP, 78, 32, {al: "right", max: 500, wt: 800}); K.text(kick[1], SW - SP, 118, 28, {al: "right", c: "#d9ccff", max: 500, wt: 500});
+  draw(K, top + Math.max(0, (H - foot - 24 - end) / 2));
+  K.text("shnis.github.io/jrmn", SW / 2, H - 42, 28, {al: "center", c: "#d9ccff", wt: 500});
+  return c;
+}
+const plainTxt = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };
+const dayLong = day => new Date(day + "T12:00:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+function sharePiece(sp, i, calc) {
+  if (i.k === "faab") return [`$${i.amt} FAAB`, "", ""];
+  if (i.k === "pick") { const from = i.orig ? "from " + team(sp, i.orig).name : ""; return i.pid ? [i.n, `${i.season} ${ord(i.round)}-round pick, #${i.no}`, i.gp ? f1(i.avg) : ""] : [`${i.season} ${ord(i.round)}-round pick`, from, ""]; }
+  const c = calc && player(sp, i.pid).l[curSeason(sp)], a = calc ? (c?.gp ? c.avg : null) : i.gp ? i.avg : null;
+  return [i.n, i.pos, a == null ? "" : f1(a)];
+}
+async function shareTrade(sp, t, calc) {
+  const S = Object.entries(t.sides), im = Object.fromEntries(await Promise.all(S.map(async ([tm]) => [tm, await loadImg(team(sp, tm).logo)]))), V = calc ? null : shownVerdict(sp, t);
+  const title = calc ? calc.title : t.partial ? "How the trade broke down" : V.verdict, grades = calc ? (calc.tiny ? {} : calc.v.grades) : V.grades, graded = Object.values(grades).some(g => g && g !== "–");
+  let note = ""; if (!calc && V.tk) note = V.tk.t; else if (!calc && !t.partial) note = plainTxt(V.v.call);
+  const c = await shareImage(calc ? [`${SPORT[sp].label} trade idea`, "Hypothetical"] : [`${SPORT[sp].label} trade`, dayLong(t.day)], (K, y) => {
+    const W = SW - SP * 2; K.wrap(title, W, 58, "Archivo Black", 400).slice(0, 2).forEach(l => { K.text(l, SP, y + 52, 58, {ff: "Archivo Black", max: W}); y += 66; }); y += 22;
+    for (const [tm, its] of S) {
+      const rows = its.length ? its.map(i => sharePiece(sp, i, calc)) : [["Nothing", "", ""]], h = 148 + rows.length * 72 + 14;
+      K.box(SP, y, W, h, 24, "rgba(12,5,35,.62)"); K.logo(im[tm], team(sp, tm).name, SP + 26, y + 24, 92);
+      K.text(team(sp, tm).name, SP + 140, y + 66, 42, {max: W - 320, wt: 800}); K.text(calc ? "would get" : "received", SP + 140, y + 104, 28, {c: "#c9b3ff", wt: 500});
+      if (graded) K.text(grades[tm], SP + W - 30, y + 104, 86, {ff: "Anton", al: "right", c: "#ffc94d"});
+      rows.forEach(([n, s, a], k) => { const Y = y + 148 + k * 72; K.x.fillStyle = "rgba(255,255,255,.12)"; K.x.fillRect(SP + 28, Y, W - 56, 2);
+        const vw = a ? K.text(a, SP + W - 30, Y + 50, 38, {ff: "Anton", al: "right"}) : 0, room = W - 56 - (a ? vw + 30 : 0); K.font(34, "DM Sans", 700); const nw = Math.min(K.x.measureText(n).width, s ? room * .66 : room); K.text(n, SP + 30, Y + 48, 34, {max: nw + 1}); if (s) K.text(s, SP + 30 + nw + 16, Y + 48, 26, {c: "#b9aee0", wt: 500, max: room - nw - 20, min: 20}); });
+      y += h + 22;
+    }
+    if (S.some(([, its]) => its.some(i => sharePiece(sp, i, calc)[2]))) { K.text(calc ? `Numbers are points per game in ${curSeason(sp)}.` : t.partial ? "Numbers are points per game for the season." : "Numbers are points per game since the trade.", SP, y + 24, 25, {c: "#b9aee0", wt: 500}); y += 48; }
+    if (note) { let ls = K.wrap(note, W, 31); if (ls.length > 6) { const ss = note.match(/[^.!?]+[.!?]+(?=\s|$)/g) || [note]; let z = ""; for (const q of ss) { if (K.wrap((z + q).trim(), W, 31).length > 6) break; z += q; } ls = K.wrap((z || ss[0]).trim(), W, 31).slice(0, 7); } y += 18; ls.forEach(l => { K.text(l, SP, y + 30, 31, {wt: 500, c: "#efe9ff"}); y += 44; }); }
+    return y;
+  });
+  return {c, name: calc ? "jrmn-trade-idea" : "jrmn-trade", hash: calc ? location.hash.slice(1) : `${sp}-trades-${t.id}`, title: calc ? "JRMN trade idea" : "JRMN trade"};
+}
+async function sharePlayer(sp, pid) {
+  await loadProf(sp); const p = DB["prof_" + sp][pid], t = curTeam(p), cs = curSeason(sp), g = L(sp).seasons.flatMap(s => (p.g?.[s] || []).map(z => ({s, fp: z[1], k: z[2]}))), cg = g.filter(z => z.s === cs), rk = p.rk?.[cs], mean = z => z.reduce((a, q) => a + q.fp, 0) / z.length, mine = g.filter(z => z.k != null), n = p.wl ? p.wl[0] + p.wl[1] + p.wl[2] : 0;
+  const [lg, face] = await Promise.all([t ? loadImg(team(sp, t).logo) : null, faceImg(sp, pid, p.pic)]);
+  const tiles = (sp === "mlb" ? [[p.tot.gp ? f1(p.tot.avg) : "–", "Per game"], [f1(p.tot.tot), "Points in 2026"]] : [[cg.length ? f1(mean(cg)) : "–", `Per game in ${cs}`], [mine.length ? f1(Math.max(...mine.map(z => z.fp))) : "–", "Best game"]]).concat([[rk ? `${rk[2]}${rk[1]}` : "–", "Position rank"], sp === "mlb" ? [p.tot.gp || "–", "Games"] : [n ? rec(...p.wl) : "–", `Record when ${sp === "nba" ? "locked" : "started"}`]]);
+  const c = await shareImage([`${SPORT[sp].label} profile`, L(sp).name], (K, y) => {
+    const W = SW - SP * 2, x = K.x, ph = 480;
+    K.box(SP, y, W, ph, 28, "rgba(12,5,35,.5)"); x.save(); x.beginPath(); x.roundRect(SP, y, W, ph, 28); x.clip();
+    if (lg) { const d = 440; x.globalAlpha = face ? .38 : 1; x.save(); x.beginPath(); x.arc(SW / 2, y + ph / 2, d / 2, 0, 7); x.clip(); x.drawImage(lg, SW / 2 - d / 2, y + 20, d, d); x.restore(); x.globalAlpha = 1; }
+    if (face) { const k = Math.min((ph - 24) / face.height, (W - 40) / face.width); x.drawImage(face, SW / 2 - face.width * k / 2, y + ph - face.height * k, face.width * k, face.height * k); } else if (!lg) K.text(initials(p.n), SW / 2, y + 310, 180, {ff: "Anton", al: "center", c: "#8d68f5"});
+    x.restore(); y += ph + 20;
+    K.text(p.n, SW / 2, y + 66, 76, {ff: "Archivo Black", al: "center", max: W}); y += 96;
+    K.text([p.pos, p.tm, p.age ? "Age " + p.age : ""].filter(Boolean).join(" · "), SW / 2, y + 26, 32, {al: "center", c: "#d9ccff", wt: 500, max: W}); K.text(t ? team(sp, t).name : "Free agent", SW / 2, y + 72, 38, {al: "center", wt: 800, max: W}); y += 104;
+    const w = (W - 60) / 4; tiles.forEach(([v, l], i) => { const X = SP + i * (w + 20); K.box(X, y, w, 150, 18, "rgba(12,5,35,.62)"); K.text(v, X + w / 2, y + 80, 60, {ff: "Anton", al: "center", max: w - 20}); K.text(l, X + w / 2, y + 124, 24, {al: "center", c: "#c9b3ff", wt: 500, max: w - 12, min: 18}); }); y += 172;
+    (p.ac || []).slice(0, 2).forEach(a => { K.box(SP, y, W, 66, 16, "rgba(255,201,77,.14)"); K.text(a[2] + (a[1] ? ` · ${a[1]}` : ""), SW / 2, y + 44, 30, {al: "center", c: "#ffdf94", max: W - 40}); y += 78; });
+    return y;
+  });
+  return {c, name: "jrmn-" + plain(p.n).replace(/ /g, "-"), hash: `${sp}-player-${pid}`, title: p.n};
+}
+async function shareGame(sp, s, w, a) {
+  const G = L(sp).grid[s], g = G[a][w], b = g.vs, recTo = t => { const r = {W: 0, L: 0, T: 0}; Object.entries(G[t]).forEach(([k, z]) => { if (+k <= +w) r[z.r]++; }); return rec(r.W, r.L, r.T); };
+  const row = (g.p >= g.o ? [[a, g.p], [b, g.o]] : [[b, g.o], [a, g.p]]), ims = await Promise.all(row.map(([t]) => loadImg(team(sp, t).logo))), d = Math.abs(g.p - g.o), h = L(sp).h2h?.[`${row[0][0]}|${row[1][0]}`];
+  const c = await shareImage([`${SPORT[sp].label} final`, `${s} · Week ${w}`], (K, y) => {
+    const W = SW - SP * 2, mid = [SP + W / 4, SP + W * 3 / 4];
+    row.forEach(([t, v], i) => { const win = d && !i; K.logo(ims[i], team(sp, t).name, mid[i] - 145, y + 10, 290, win ? "#ffc94d" : "#8d7cc4"); K.text(team(sp, t).name, mid[i], y + 374, 44, {al: "center", wt: 800, max: W / 2 - 24, min: 24}); K.text(team(sp, t).owner, mid[i], y + 418, 28, {al: "center", c: "#c9b3ff", wt: 500, max: W / 2 - 24}); K.text(f1(v), mid[i], y + 590, 150, {ff: "Anton", al: "center", c: win ? "#ffc94d" : "#fff", max: W / 2 - 24}); K.text(`${recTo(t)} after week ${w}`, mid[i], y + 646, 28, {al: "center", c: "#d9ccff", wt: 500}); });
+    y += 690; K.box(SP, y, W, 92, 22, "rgba(12,5,35,.62)"); K.text(d ? `${team(sp, row[0][0]).name} by ${f1(d)}` : "It's a tie", SW / 2, y + 60, 40, {al: "center", max: W - 50}); y += 110;
+    if (h) { K.text(h[0] === h[1] ? `All-time series tied ${rec(...h)}` : `${team(sp, h[0] > h[1] ? row[0][0] : row[1][0]).name} lead the all-time series ${rec(Math.max(h[0], h[1]), Math.min(h[0], h[1]), h[2])}`, SW / 2, y + 30, 28, {al: "center", c: "#d9ccff", wt: 500, max: W}); y += 50; }
+    return y;
+  });
+  return {c, name: `jrmn-${sp}-week-${w}`, hash: `${sp}-results-${s}-${w}`, title: `Week ${w} final`};
+}
+async function openShare(make) {
+  let d = $("#shared"); if (!d) { d = document.createElement("dialog"); d.id = "shared"; d.className = "sheet"; d.setAttribute("aria-labelledby", "shh"); document.body.appendChild(d); d.addEventListener("close", () => { unlockScroll(); if (d.open) return; if (d.url) URL.revokeObjectURL(d.url); d.url = null; d.run = 0; d.innerHTML = ""; }); d.addEventListener("click", e => { if (e.target === d || e.target.closest(".shx")) d.close(); }); }
+  const run = d.run = Date.now() + Math.random(), top = '<div class="pk-top"><h2 id="shh">Share</h2><button type="button" class="shx">Close</button></div>';
+  hideTip(); d.innerHTML = top + '<div class="sh-b"><p class="dim" role="status">Making the image…</p></div>'; document.documentElement.classList.add("noscroll"); d.showModal();
+  try {
+    const o = await make(), blob = await new Promise((ok, no) => o.c.toBlob(b => b ? ok(b) : no(Error("no image")), "image/png")); if (d.run !== run) return;
+    const file = new File([blob], o.name + ".png", {type: "image/png"}), link = SITE_URL + "#" + o.hash, can = !!(navigator.canShare && navigator.canShare({files: [file]})); d.url = URL.createObjectURL(blob);
+    d.innerHTML = top + `<div class="sh-b"><img src="${d.url}" width="${o.c.width}" height="${o.c.height}" alt="${esc(o.title)}, ready to share"><div class="sh-a">${can ? '<button type="button" class="go" id="shgo">Share image</button>' : ""}<a class="${can ? "" : "go"}" href="${d.url}" download="${esc(file.name)}">Save image</a><button type="button" id="shcp">Copy link</button></div><p class="small dim" id="shn" role="status">On a phone you can also press and hold the picture.</p></div>`;
+    if (can) $("#shgo").onclick = () => navigator.share({files: [file]}).catch(e => { if (e.name !== "AbortError") $("#shn").textContent = "Sharing didn't open here. Press and hold the picture, or save it."; });
+    $("#shcp").onclick = () => Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => { $("#shn").textContent = "Link copied."; }, () => { $("#shn").textContent = link; });
+  } catch (e) { console.error(e); if (d.run === run) d.innerHTML = top + '<div class="sh-b"><p>The image couldn\'t be made. Close this and try again.</p></div>'; }
+}
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-share]"); if (!el) return; e.preventDefault(); e.stopPropagation();
+  const [k, sp, a, b, c] = el.dataset.share.split("|");
+  if (k === "trade") openShare(() => shareTrade(sp, L(sp).trades.find(t => t.id === a)));
+  else if (k === "player") openShare(() => sharePlayer(sp, a));
+  else if (k === "game") openShare(() => shareGame(sp, a, b, c));
+  else if (k === "calc") { const [, , x, y] = location.hash.slice(1).split("-"), T = [x, y].map(z => z.split("_")[0]), P = [x, y].map(z => z.split("_").slice(1)); const r = calcRead(sp, T, P); openShare(() => shareTrade(sp, r.t, r)); }
+});
 
 // ===================== HOME PAGE NEWS POP-UP: the football title game =====================
 // Shows once per visitor when the final is set, then once more with the winner until the `until` date (two weeks after the final). A season needs its own entry here to get one.
