@@ -1905,11 +1905,12 @@ function trophySvg(x, size = 64) {
   } else if (["nba", "nfl", "mlb"].includes(x.sp)) {
     const big = x.k === "champ";
     const base = `<rect x="${big ? 15 : 18}" y="51" width="${big ? 34 : 28}" height="8" rx="2" fill="#2a1068"/><rect x="${big ? 18 : 21}" y="53.5" width="${big ? 28 : 22}" height="2" rx="1" fill="${hi}" opacity=".7"/>`;
-    if (x.k === "reg") {
-      const st = `stroke="#c99a12" stroke-linejoin="round" stroke-linecap="round" fill="none"`;
-      body = {nba: `<path d="M32 30 V51" ${st} stroke-width="5"/><rect x="8" y="5" width="48" height="31" rx="2" fill="url(#${id})" stroke="#e9b93c" stroke-width="3"/><rect x="24" y="13" width="16" height="13" fill="none" stroke="#fff" stroke-width="2"/><path d="M25 30 L28 42 H36 L39 30 M29 30 L34 42 M35 30 L30 42" stroke="#fff" stroke-width="1.3" fill="none"/><path d="M23 29 H41" stroke="#ff7650" stroke-width="3.4" stroke-linecap="round"/>`,
-        nfl: `<path d="M32 51 V38 M12 38 H52 M12 38 V6 M52 38 V6" ${st} stroke-width="4"/><path d="M12 5 L21 8 L12 12Z M52 5 L61 8 L52 12Z" fill="#5b2bd6"/><g transform="rotate(-35 32 21)"><ellipse cx="32" cy="21" rx="12.5" ry="7.5" fill="#8a4a24" stroke="#4d260f" stroke-width="1.6"/><path d="M26 21 H38 M29 19 V23 M32 19 V23 M35 19 V23" stroke="#fff" stroke-width="1.5"/></g>`,
-        mlb: `<path d="M12 7 L50 47 M52 7 L14 47" stroke="#c58a4a" stroke-width="5.5" stroke-linecap="round"/><path d="M17 11 H47 V29 L32 45 L17 29Z" fill="url(#${id})" stroke="#e9b93c" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="24" r="8" fill="#fff" stroke="#b9b2a4"/><path d="M27 18 Q30 24 27 30 M37 18 Q34 24 37 30" stroke="#d22" stroke-width="1.3" fill="none"/>`}[x.sp] + base;
+    if (x.k === "reg") {          // the purple cup, engraved for its sport
+      const e = `fill="none" stroke="#ffe08a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"`;
+      body = `<path d="M17 9 Q5 10 7 20 Q9 29 20 29 M47 9 Q59 10 57 20 Q55 29 44 29" fill="none" stroke="${lo}" stroke-width="3.4"/><path d="M16 4 H48 V20 Q48 37 32 40 Q16 37 16 20Z" fill="url(#${id})" stroke="${lo}" stroke-width="2"/><path d="M15 4 H49" stroke="#e9b93c" stroke-width="3" stroke-linecap="round"/><path d="M29 40 H35 L37 51 H27Z" fill="${lo}"/><circle cx="32" cy="44" r="3.4" fill="#e9b93c"/>` + {
+        nba: `<g ${e}><circle cx="32" cy="17" r="8.5"/><path d="M23.5 17 H40.5 M32 8.5 V25.5 M26.5 10.5 Q30 17 26.5 23.5 M37.5 10.5 Q34 17 37.5 23.5 M25 30 H39 M28 30 L30 35 M36 30 L34 35"/></g>`,
+        nfl: `<g ${e}><g transform="rotate(-30 32 20)"><path d="M20 20 Q32 7 44 20 Q32 33 20 20Z M27 19 H37 M29 17 V21 M32 17 V21 M35 17 V21"/></g></g>`,
+        mlb: `<g ${e}><path d="M22 10 L42 31 M42 10 L22 31" stroke-width="2.6"/><circle cx="32" cy="20" r="8" fill="#6a3ad8"/><path d="M27 14 Q30 20 27 26 M37 14 Q34 20 37 26"/></g>`}[x.sp] + base;
     } else if (x.sp === "nba") {
       // ball dropping into a net, on a tapered stem
       body = `<path d="M24 34 L40 34 L36 51 L28 51Z" fill="url(#${id})" stroke="${lo}" stroke-width="2"/><path d="M22 27 H42 L40 34 H24Z" fill="${lo}"/><path d="M25 28 L28 34 M30 28 L31 34 M34 28 L33 34 M39 28 L36 34" stroke="#fff" stroke-opacity=".7" stroke-width="1.2"/>
@@ -2057,7 +2058,7 @@ function trophyRoom() {
   <section class="band"><div class="wrap">
    <div class="sec-h"><h2>What each piece is worth</h2><p>Every trophy adds its points to a manager's total. The same values count in basketball, football and baseball.</p></div>
    <div class="ptkey">${[
-     ["champ", "nba", "League champion", 10], ["runner", "nba", "League runner-up", 5], ["reg", "nba", "Regular-season winner", 4, "A different trophy in each sport"], ["record", "nba", "All-time league record", 2, "Highest score ever or longest win streak"],
+     ["champ", "nba", "League champion", 10], ["runner", "nba", "League runner-up", 5], ["reg", "nba", "Regular-season winner", 4, "Engraved for each sport"], ["record", "nba", "All-time league record", 2, "Highest score ever or longest win streak"],
      ["gold", "poker", "Poker major gold", 6], ["silver", "poker", "Poker major silver", 3], ["bronze", "poker", "Poker major bronze", 2], ["minorgold", "poker", "Poker minor gold", 3, "Thanksgiving tours"], ["minorsilver", "poker", "Poker minor silver", 2], ["minorbronze", "poker", "Poker minor bronze", 1], ["money", "poker", "Poker money leader", 4, "All-time cash leader"]
    ].map(([k, sp, t, v, note]) => `<div class="ptk">${sp !== "poker" && k !== "record" ? `<span class="ptk3">${["nba", "nfl", "mlb"].map(q => trophySvg({k, sp: q}, 30)).join("")}</span>` : trophySvg({k, sp}, 44)}<div><b>${t}</b>${note ? `<span class="dim small">${note}</span>` : ""}</div><span class="ptv">${v}<small>pts</small></span></div>`).join("")}</div>
   </div></section>
@@ -3143,7 +3144,7 @@ const TRO_ORDER = ["champ", "gold", "money", "reg", "runner", "minorgold", "silv
 const troSort = l => [...l].sort((a, b) => TRO_ORDER.indexOf(a.k) - TRO_ORDER.indexOf(b.k));
 const troArt = (x, n) => x.k === "champ" ? realTrophy(x.sp, n) : x.k === "gold" ? realTrophy("poker", n) : trophySvg(x, n);
 let T3D = null;
-const load3D = () => T3D = T3D || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "trophy3d.js?v=2"; s.onload = () => window.JRMN3D ? Promise.allSettled([document.fonts.load("40px Anton"), document.fonts.load('700 30px "DM Sans"')]).then(() => ok(window.JRMN3D)) : no(Error("no 3D")); s.onerror = () => no(Error("no 3D")); document.head.appendChild(s); });
+const load3D = () => T3D = T3D || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "trophy3d.js?v=3"; s.onload = () => window.JRMN3D ? Promise.allSettled([document.fonts.load("40px Anton"), document.fonts.load('700 30px "DM Sans"')]).then(() => ok(window.JRMN3D)) : no(Error("no 3D")); s.onerror = () => no(Error("no 3D")); document.head.appendChild(s); });
 function troFacts(o, x) {                                      // the story behind one piece
   if (x.sp === "poker") {
     const tour = DB.poker.tours.find(t => t.name === x.sub && t.medals.includes(pokerId(o)));
