@@ -262,7 +262,7 @@ function home() {
   // regular season: the leader; playoffs: the best record; season over: the champion
   const phaseLab = sp => { const s = esc(curSeason(sp)), n = SPORT[sp].label, ph = phase(sp); return ph === "done" ? `${n} champion · ${s}` : ph === "playoffs" ? `${n} · ${s} playoffs` : `${n} leader · ${s}`; };
   const phaseSub = sp => ({done: '<div class="lab">Regular season record</div>', playoffs: '<div class="lab">Best regular season</div>'})[phase(sp)] || "";
-  const nbaL = lead("nba"), nflL = lead("nfl");
+  const nbaL = lead("nba"), nflL = lead("nfl"), mlbL = lead("mlb");
   const tot = pokerTotals();
   const top = tot[0];
   const facts = didYouKnow();
@@ -277,7 +277,7 @@ function home() {
     <div class="tiles" style="margin-top:26px">
       <a class="tile" href="#nba" style="text-decoration:none"><div class="lab">${phaseLab("nba")}</div><div class="tm" style="margin:8px 0">${logo("nba", nbaL.t, "md")}<b>${tname("nba", nbaL.t)}</b></div><div class="num">${rec(nbaL.w, nbaL.l, nbaL.tie)}</div>${phaseSub("nba")}</a>
       <a class="tile" href="#nfl" style="text-decoration:none"><div class="lab">${phaseLab("nfl")}</div><div class="tm" style="margin:8px 0">${logo("nfl", nflL.t, "md")}<b>${tname("nfl", nflL.t)}</b></div><div class="num">${rec(nflL.w, nflL.l, nflL.tie)}</div>${phaseSub("nfl")}</a>
-      <a class="tile" href="#mlb" style="text-decoration:none"><div class="lab">Baseball champion · 2026</div><div class="tm" style="margin:8px 0">${logo("mlb", L("mlb").champs["2026"].champ, "md")}<b>${tname("mlb", L("mlb").champs["2026"].champ)}</b></div><div class="num">${(t => rec(t.w, t.l, t.tie))(L("mlb").tables["2026"].find(r => r.t === L("mlb").champs["2026"].champ))}</div><div class="lab">Regular season record</div></a>
+      <a class="tile" href="#mlb" style="text-decoration:none"><div class="lab">${phaseLab("mlb")}</div><div class="tm" style="margin:8px 0">${logo("mlb", mlbL.t, "md")}<b>${tname("mlb", mlbL.t)}</b></div><div class="num">${rec(mlbL.w, mlbL.l, mlbL.tie)}</div>${phaseSub("mlb")}</a>
       <a class="tile" href="#poker" style="text-decoration:none"><div class="lab">Poker money leader · all time</div><div style="margin:8px 0;font-weight:800;font-size:18px">${esc(top.p)}</div><div class="num">${money(top.cash)}</div></a>
       <a class="tile" href="#games" style="text-decoration:none"><div class="lab">Games shelf</div><div style="margin:8px 0;font-weight:800;font-size:18px">JRMN Fighting Championship</div><div class="num">5</div><div class="lab">games</div></a>
     </div>
@@ -359,7 +359,7 @@ function tickerRun() {
     const top = Object.values(D.players).filter(p => p.team && p.l[sz] && p.l[sz].gp >= (D.min_games?.[sz] || 3)).sort((a, b) => b.l[sz].avg - a.l[sz].avg)[0];
     if (top) add(`${lab} · ${sz} PPG LEADER`, `${esc(top.n)} <em>${f1(top.l[sz].avg)}</em> for ${tname(sp, top.team)}`);
   }
-  const m = L("mlb"); add("BASEBALL · 2026 CHAMPS", `${tname("mlb", m.champs["2026"].champ)} <em>🏆</em>`, true);
+  const ms = finished("mlb").pop(); if (ms) add(`BASEBALL · ${ms} CHAMPS`, `${tname("mlb", L("mlb").champs[ms].champ)} <em>🏆</em>`, true);
   const tot = pokerTotals(); add("POKER · MONEY LEADER", `${esc(tot[0].p)} <em>${money(tot[0].cash)}</em>`);
   return items.join('<span class="led-sep">★</span>');
 }
@@ -1858,7 +1858,7 @@ function ownerH2H(a, b) {
   return out;
 }
 
-const TROPHY_PTS = {champ: 10, runner: 5, third: 3, reg: 4, gold: 6, silver: 3, bronze: 2, minorgold: 3, minorsilver: 2, minorbronze: 1, record: 2, money: 4};
+const TROPHY_PTS = {champ: 10, runner: 5, reg: 4, gold: 6, silver: 3, bronze: 2, minorgold: 3, minorsilver: 2, minorbronze: 1, record: 2, money: 4};
 function trophies(o) {
   const out = [];
   for (const sp of SPORTS) {
@@ -1868,7 +1868,6 @@ function trophies(o) {
       if (!c.champ) continue;
       if (c.champ === t) out.push({k: "champ", sp, title: `${lab} champion`, sub: `${s} · ${team(sp, t).name}`});
       if (c.runner === t) out.push({k: "runner", sp, title: `${lab} runner-up`, sub: `${s} · ${team(sp, t).name}`});
-      if (c.third === t && sp === "mlb") out.push({k: "third", sp, title: `${lab} third place`, sub: `${s} · ${team(sp, t).name}`});
       const top = D.tables[s]?.[0];
       if (top && top.t === t) out.push({k: "reg", sp, title: `${lab} regular-season winner`, sub: `${s} · ${rec(top.w, top.l, top.tie)}`});
     }
@@ -1889,7 +1888,7 @@ function trophies(o) {
   return out;
 }
 const trophyScore = list => list.reduce((a, x) => a + (TROPHY_PTS[x.k] || 0), 0);
-const TCOL = {champ: ["#ffe08a", "#c99a12"], runner: ["#eef1f6", "#9aa3b2"], third: ["#f3b98a", "#a8612e"], reg: ["#c9b6ff", "#5b2bd6"], record: ["#ff9f87", "#c2361a"], money: ["#9be8b4", "#1f8a4c"],
+const TCOL = {champ: ["#ffe08a", "#c99a12"], runner: ["#eef1f6", "#9aa3b2"], reg: ["#c9b6ff", "#5b2bd6"], record: ["#ff9f87", "#c2361a"], money: ["#9be8b4", "#1f8a4c"],
   gold: ["#ffe08a", "#c99a12"], silver: ["#eef1f6", "#9aa3b2"], bronze: ["#f3b98a", "#a8612e"], minorgold: ["#ffe08a", "#c99a12"], minorsilver: ["#eef1f6", "#9aa3b2"], minorbronze: ["#f3b98a", "#a8612e"]};
 let TROPHY_N = 0;
 function trophySvg(x, size = 64) {
@@ -1906,7 +1905,12 @@ function trophySvg(x, size = 64) {
   } else if (["nba", "nfl", "mlb"].includes(x.sp)) {
     const big = x.k === "champ";
     const base = `<rect x="${big ? 15 : 18}" y="51" width="${big ? 34 : 28}" height="8" rx="2" fill="#2a1068"/><rect x="${big ? 18 : 21}" y="53.5" width="${big ? 28 : 22}" height="2" rx="1" fill="${hi}" opacity=".7"/>`;
-    if (x.sp === "nba") {
+    if (x.k === "reg") {
+      const st = `stroke="#c99a12" stroke-linejoin="round" stroke-linecap="round" fill="none"`;
+      body = {nba: `<path d="M32 30 V51" ${st} stroke-width="5"/><rect x="8" y="5" width="48" height="31" rx="2" fill="url(#${id})" stroke="#e9b93c" stroke-width="3"/><rect x="24" y="13" width="16" height="13" fill="none" stroke="#fff" stroke-width="2"/><path d="M25 30 L28 42 H36 L39 30 M29 30 L34 42 M35 30 L30 42" stroke="#fff" stroke-width="1.3" fill="none"/><path d="M23 29 H41" stroke="#ff7650" stroke-width="3.4" stroke-linecap="round"/>`,
+        nfl: `<path d="M32 51 V38 M12 38 H52 M12 38 V6 M52 38 V6" ${st} stroke-width="4"/><path d="M12 5 L21 8 L12 12Z M52 5 L61 8 L52 12Z" fill="#5b2bd6"/><g transform="rotate(-35 32 21)"><ellipse cx="32" cy="21" rx="12.5" ry="7.5" fill="#8a4a24" stroke="#4d260f" stroke-width="1.6"/><path d="M26 21 H38 M29 19 V23 M32 19 V23 M35 19 V23" stroke="#fff" stroke-width="1.5"/></g>`,
+        mlb: `<path d="M12 7 L50 47 M52 7 L14 47" stroke="#c58a4a" stroke-width="5.5" stroke-linecap="round"/><path d="M17 11 H47 V29 L32 45 L17 29Z" fill="url(#${id})" stroke="#e9b93c" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="24" r="8" fill="#fff" stroke="#b9b2a4"/><path d="M27 18 Q30 24 27 30 M37 18 Q34 24 37 30" stroke="#d22" stroke-width="1.3" fill="none"/>`}[x.sp] + base;
+    } else if (x.sp === "nba") {
       // ball dropping into a net, on a tapered stem
       body = `<path d="M24 34 L40 34 L36 51 L28 51Z" fill="url(#${id})" stroke="${lo}" stroke-width="2"/><path d="M22 27 H42 L40 34 H24Z" fill="${lo}"/><path d="M25 28 L28 34 M30 28 L31 34 M34 28 L33 34 M39 28 L36 34" stroke="#fff" stroke-opacity=".7" stroke-width="1.2"/>
       <circle cx="32" cy="15" r="12" fill="url(#${id})" stroke="${lo}" stroke-width="2"/><path d="M20 15 H44 M32 3 V27 M23.5 6.5 Q29 15 23.5 23.5 M40.5 6.5 Q35 15 40.5 23.5" fill="none" stroke="${lo}" stroke-width="1.6"/><path d="M26 9 Q28 7 31 6.5" stroke="#fff" stroke-opacity=".7" stroke-width="2" fill="none" stroke-linecap="round"/>` + base;
@@ -1920,7 +1924,6 @@ function trophySvg(x, size = 64) {
       body = flags + `<circle cx="32" cy="27" r="7" fill="#fff" stroke="${lo}" stroke-width="1.5"/><path d="M27.3 22.5 Q30 27 27.3 31.5 M36.7 22.5 Q34 27 36.7 31.5" stroke="#e24" stroke-width="1.1" fill="none"/>
       <path d="M17 40 Q32 34 47 40 L44 51 H20Z" fill="url(#${id})" stroke="${lo}" stroke-width="2"/><path d="M21 43 Q32 39 43 43" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" fill="none"/>` + base;
     }
-    if (x.k === "reg") body += `<path d="M14 40 H50 L47 46 L50 52 H14 L17 46Z" fill="#ff7650" transform="translate(0 -4) scale(1 .7) translate(0 18)"/>`;
     if (big) body += `<path d="M52 6 l1.6 3.4 3.7.4 -2.8 2.5 .8 3.6 -3.3-1.9 -3.3 1.9 .8-3.6 -2.8-2.5 3.7-.4z" fill="#ffd34d"/>`;
   } else {
     const big = x.k === "champ";
@@ -2034,7 +2037,7 @@ function realTrophy(sp, size = 150) {
 }
 function trophyShelf(list, empty = "No hardware yet. The shelf is waiting.") {
   if (!list.length) return `<div class="shelf empty"><span class="dim">${empty}</span></div>`;
-  const order = ["champ", "money", "gold", "reg", "runner", "silver", "third", "bronze", "minorgold", "minorsilver", "minorbronze", "record"];
+  const order = ["champ", "money", "gold", "reg", "runner", "silver", "bronze", "minorgold", "minorsilver", "minorbronze", "record"];
   const sorted = [...list].sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k));
   return `<div class="shelf">${sorted.map(x => `<div class="tro" tabindex="0" data-tip="<b>${esc(x.title)}</b>${esc(x.sub)} · ${TROPHY_PTS[x.k]} pts"><span class="tro-pts">+${TROPHY_PTS[x.k]}</span>${trophySvg(x, x.k === "champ" ? 76 : 58)}<span class="tro-l">${SPORT_ICON[x.sp]} ${esc((t => t[0].toUpperCase() + t.slice(1))(x.title.replace(/^(Basketball|Football|Baseball|Poker) /, "")))}</span><span class="tro-s">${esc(x.sub)}</span></div>`).join("")}</div>`;
 }
@@ -2054,9 +2057,9 @@ function trophyRoom() {
   <section class="band"><div class="wrap">
    <div class="sec-h"><h2>What each piece is worth</h2><p>Every trophy adds its points to a manager's total. The same values count in basketball, football and baseball.</p></div>
    <div class="ptkey">${[
-     ["champ", "nba", "League champion", 10], ["runner", "nba", "League runner-up", 5], ["reg", "nba", "Regular-season winner", 4], ["third", "mlb", "Baseball third place", 3, "Basketball and football award no third-place trophy"], ["record", "nba", "All-time league record", 2, "Highest score ever or longest win streak"],
+     ["champ", "nba", "League champion", 10], ["runner", "nba", "League runner-up", 5], ["reg", "nba", "Regular-season winner", 4, "A different trophy in each sport"], ["record", "nba", "All-time league record", 2, "Highest score ever or longest win streak"],
      ["gold", "poker", "Poker major gold", 6], ["silver", "poker", "Poker major silver", 3], ["bronze", "poker", "Poker major bronze", 2], ["minorgold", "poker", "Poker minor gold", 3, "Thanksgiving tours"], ["minorsilver", "poker", "Poker minor silver", 2], ["minorbronze", "poker", "Poker minor bronze", 1], ["money", "poker", "Poker money leader", 4, "All-time cash leader"]
-   ].map(([k, sp, t, v, note]) => `<div class="ptk">${sp !== "poker" && k !== "record" ? `<span class="ptk3">${(k === "third" ? ["mlb"] : ["nba", "nfl", "mlb"]).map(q => trophySvg({k, sp: q}, 30)).join("")}</span>` : trophySvg({k, sp}, 44)}<div><b>${t}</b>${note ? `<span class="dim small">${note}</span>` : ""}</div><span class="ptv">${v}<small>pts</small></span></div>`).join("")}</div>
+   ].map(([k, sp, t, v, note]) => `<div class="ptk">${sp !== "poker" && k !== "record" ? `<span class="ptk3">${["nba", "nfl", "mlb"].map(q => trophySvg({k, sp: q}, 30)).join("")}</span>` : trophySvg({k, sp}, 44)}<div><b>${t}</b>${note ? `<span class="dim small">${note}</span>` : ""}</div><span class="ptv">${v}<small>pts</small></span></div>`).join("")}</div>
   </div></section>
   <section class="band alt"><div class="wrap">
    <div class="sec-h"><h2>Hardware points</h2><p>Hover a bar for every piece and what it added.</p></div>
@@ -3136,11 +3139,11 @@ function markMine() {                                          // light up my te
 }
 
 // ===================== TROPHY CASES =====================
-const TRO_ORDER = ["champ", "gold", "money", "reg", "runner", "minorgold", "silver", "third", "bronze", "minorsilver", "minorbronze", "record"];
+const TRO_ORDER = ["champ", "gold", "money", "reg", "runner", "minorgold", "silver", "bronze", "minorsilver", "minorbronze", "record"];
 const troSort = l => [...l].sort((a, b) => TRO_ORDER.indexOf(a.k) - TRO_ORDER.indexOf(b.k));
 const troArt = (x, n) => x.k === "champ" ? realTrophy(x.sp, n) : x.k === "gold" ? realTrophy("poker", n) : trophySvg(x, n);
 let T3D = null;
-const load3D = () => T3D = T3D || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "trophy3d.js?v=1"; s.onload = () => window.JRMN3D ? Promise.allSettled([document.fonts.load("40px Anton"), document.fonts.load('700 30px "DM Sans"')]).then(() => ok(window.JRMN3D)) : no(Error("no 3D")); s.onerror = () => no(Error("no 3D")); document.head.appendChild(s); });
+const load3D = () => T3D = T3D || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "trophy3d.js?v=2"; s.onload = () => window.JRMN3D ? Promise.allSettled([document.fonts.load("40px Anton"), document.fonts.load('700 30px "DM Sans"')]).then(() => ok(window.JRMN3D)) : no(Error("no 3D")); s.onerror = () => no(Error("no 3D")); document.head.appendChild(s); });
 function troFacts(o, x) {                                      // the story behind one piece
   if (x.sp === "poker") {
     const tour = DB.poker.tours.find(t => t.name === x.sub && t.medals.includes(pokerId(o)));
@@ -3150,7 +3153,7 @@ function troFacts(o, x) {                                      // the story behi
   }
   const sp = x.sp, D = L(sp), t = o[sp], s = (x.sub.match(/^\d{4}/) || [])[0];
   if (x.k === "record") return {year: "All time", lines: [["Record", esc(x.sub)], ["Team", tname(sp, t)]]};
-  const r = D.tables[s]?.find(q => q.t === t), fin = (D.playoffs[s] || []).find(g => /champ/i.test(g.label)), th = (D.playoffs[s] || []).find(g => /third/i.test(g.label)), g = x.k === "third" ? th : x.k === "reg" ? null : fin, opp = g && (g.a === t ? g.b : g.a), c = D.champs[s] || {};
+  const r = D.tables[s]?.find(q => q.t === t), fin = (D.playoffs[s] || []).find(g => /champ/i.test(g.label)), g = x.k === "reg" ? null : fin, opp = g && (g.a === t ? g.b : g.a), c = D.champs[s] || {};
   return {year: s, lines: [["Team", tname(sp, t)], g && g.pa != null && (g.a === t || g.b === t) ? [g.win === t ? "Beat" : "Lost to", `${tname(sp, opp)}, ${f1(Math.max(g.pa, g.pb))}–${f1(Math.min(g.pa, g.pb))}`] : null, r ? ["Regular season", `${rec(r.w, r.l, r.tie)}, ${ord(r.rank)}`] : null, x.k === "champ" && c.mvp ? ["Top player in the final", `${esc(c.mvp.n)}, ${f1(c.mvp.fp)}`] : null, x.k === "reg" && r ? ["Points", f1(r.pf)] : null].filter(Boolean)};
 }
 function trophyCase(i, list, big) {
