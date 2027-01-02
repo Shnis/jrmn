@@ -792,13 +792,32 @@ const TODAY = new Date();
 const hashStr = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const pickName = (sp, i) => `${i.season} ${ord(i.round)}-round pick${i.orig ? ` (${team(sp, i.orig).name}'s)` : ""}`;
 const REPL = {};
+const posOf = p => p.el && p.el.length ? p.el : [p.pos];
+// a player who can fill several spots is compared at the one where he helps most
+const playerRepl = (sp, p, pos) => p && p.el && p.el.length > 1 ? Math.min(...p.el.map(x => replLevel(sp, x))) : replLevel(sp, pos || (p && p.pos) || "");
+// today's per-game level: season average, recent form and last season. The weights come from testing two seasons of game logs
+// for the mix that best predicted the games still to come. Last season counts like a few extra games, so a short or hurt
+// season never erases a proven player (fewer for football players 23 and under, whose roles change fastest).
+function formLevel(sp, p) {
+  const s = curSeason(sp), c = (p.l || {})[s], prev = p.l[Object.keys(p.l).sort().filter(y => y !== s).pop()] || {gp: 0, avg: 0};
+  if (!c || !c.gp) return prev.gp ? prev.avg : 0;
+  const w = sp === "nba" ? .25 : .15, sea = p.hl ?? c.avg, a = p.rf != null ? sea * (1 - w) + p.rf * w : sea;   // hl: season average with the first games back from a long absence counted half
+  const k = (sp === "nba" ? 3 : (p.age ?? 30) > 23 ? 4 : 1) * Math.min(1, prev.gp / 8);
+  const g = c.gp * Math.min(1, c.gp / 3);   // one or two games (often cut short) barely count
+  return k ? (g * a + k * prev.avg) / (g + k) : a;
+}
+// room to grow: young players' seasons swing far more than veterans', and a dynasty team keeps the good outcomes and can move on from the bad ones
+const upside = (sp, age) => (sp === "nba" ? UP.nba : UP.nfl) * Math.max(0, Math.min(1, (26 - age) / 4));
+const UP = {nba: .15, nfl: .2};
+const ncdf = z => { const t = 1 / (1 + .2316419 * Math.abs(z)), d = .3989423 * Math.exp(-z * z / 2) * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - d : d; };
+const aboveTypical = (d, sd) => sd < .01 ? Math.max(0, d) : d * ncdf(d / sd) + sd * .3989423 * Math.exp(-d * d / sd / sd / 2);
 function replLevel(sp, pos) {
   // a typical rostered player at this position: the median per-game of rostered players with enough games
   const key = sp + "|" + pos;
   if (key in REPL) return REPL[key];
   const s = curSeason(sp), mg = L(sp).min_games || 5;
   const pool = Object.values(L(sp).players).filter(p => p.team && p.l[s] && p.l[s].gp >= mg);
-  const at = pool.filter(p => p.pos === pos);
+  const at = pool.filter(p => posOf(p).includes(pos));
   const arr = (at.length >= 6 ? at : pool).map(p => p.l[s].avg).sort((a, b) => a - b);
   return REPL[key] = arr.length ? arr[Math.floor(arr.length / 2)] : 0;
 }
@@ -813,13 +832,20 @@ function assetValue(sp, i) {
   else if (i.gp && i.gp < need && base && base.gp > i.gp) { avg = (i.avg * i.gp + base.avg * need) / (i.gp + need); basis = "blend"; }
   else if (!i.gp) basis = "none";
   if (i.lvl != null) { avg = i.lvl; basis = "blend"; }
-  const repl = replLevel(sp, i.pos || (p && p.pos) || "");
+  const repl = playerRepl(sp, p, i.pos);
   const surplus = Math.max(0, avg - repl);
   return {avg, basis, repl, surplus, value: surplus + avg * .08};
 }
 const DEPTH = [1, .65, .4, .25, .15, .1];
 const leagueBase = sp => { const k = sp + "|*"; if (k in REPL) return REPL[k]; const s = curSeason(sp), mg = L(sp).min_games || 5; const arr = Object.values(L(sp).players).filter(p => p.team && p.l[s] && p.l[s].gp >= mg).map(p => p.l[s].avg).sort((a, b) => a - b); return REPL[k] = arr.length ? arr[Math.floor(arr.length / 2)] : 1; };
-const pickVal = (sp, i) => leagueBase(sp) * ([0, .3, .1, .04][i.round] ?? .02) * (+i.season > 2027 ? .85 : 1);
+// next draft's firsts follow the original team's place in the standings: in the 2026 drafts the top three picks turned out
+// several times better than the last three, in both sports. Later years are anyone's guess, so they stay level.
+const pickSpot = (sp, i) => {
+  const s = curSeason(sp), T = L(sp).tables[s] || [], k = T.findIndex(r => r.t === String(i.orig));
+  if (i.round !== 1 || +i.season !== +s + 1 || k < 0 || !T.some(r => r.w + r.l >= 3)) return 1;
+  return k >= T.length - 3 ? 1.25 : k < 3 ? .75 : 1;
+};
+const pickVal = (sp, i) => pickSpot(sp, i) * leagueBase(sp) * ([0, .3, .1, .04][i.round] ?? .02) * (+i.season > 2027 ? .85 : 1);
 // ---- dynasty factors: age curves, 5-year window, team status ----
 // share of peak production by age (1 = prime), by sport and position
 const AGE_CURVE = {
@@ -865,21 +891,24 @@ function injOutlook(sp, pid) {
     wks = out < 0 ? left : Math.max(base - out, out * .5, .5);
     if (/IR|PUP|NA/i.test(st) && sp === "nba") wks = Math.max(wks, 6);
     if (body === "Achilles") { carry = .4; decline = .9; }
-    else if (body === "Knee" && (out >= 6 || out < 0)) { carry = .15; decline = .96; }
+    else if ((body === "Knee" && (out >= 6 || out < 0)) || (/^(Ankle|Foot|Leg)$/.test(body) && out >= 8)) { carry = .15; decline = .96; }   // two months out with a leg injury is a serious one, whatever the tag says
     else if (out < 0 || wks >= left) carry = .1;
     sev = wks >= left ? "likely out for the rest of the season" : `about ${Math.max(1, Math.round(wks))} more week${Math.round(wks) > 1 ? "s" : ""} out`;
   }
   const miss = left ? Math.min(1, wks / left) : 0;
   const share = left / ((L(sp).reg_weeks || 14) + 3);   // how much of this season is still to play
-  return {st, body, out, wks, miss, carry, decline, sev, left, cost: miss * share};
+  const minor = !carry && wks < 6;   // he comes back the same player, so it hardly touches what he is worth
+  return {st, body, out, wks, miss, carry, decline, sev, left, minor, cost: miss * share * (minor ? .5 : 1)};
 }
 const injTag = (sp, pid) => { const o = injOutlook(sp, pid); return o ? `${o.st}${o.body ? " (" + o.body.toLowerCase() + ")" : ""}, ${o.sev}` : ""; };
+const PICK_ST = {win: .85, build: 1.15};   // picks suit a rebuilding team more than a contender
 function dynastyValue(sp, x) {
   // 5-year value, scaled so a prime player who holds steady keeps his current value
   const p = x.i.pid ? player(sp, x.i.pid) : null, pos = x.i.pos || (p && p.pos) || "";
   const age = p && p.age != null ? +p.age : null;
   if (age == null || !x.avg) return {dv: x.value, age, f5: 1};
   const f0 = Math.max(.03, ageFactor(sp, pos, age));
+  const up = upside(sp, age);
   let dv = 0;
   // injuries: this season loses the share he'll miss, next season what lingers, and a lasting dip for the worst ones
   const io = x.inj ? injOutlook(sp, x.i.pid) : null;
@@ -888,7 +917,7 @@ function dynastyValue(sp, x) {
     let a = x.avg * ageFactor(sp, pos, age + y) / f0;
     if (io && y > 0) a *= io.decline;
     const played = io ? (y === 0 ? 1 - io.cost : y === 1 ? 1 - io.carry : 1) : 1;
-    dv += (Math.max(0, a - x.repl) + a * .08) * w * played;
+    dv += (aboveTypical(a - x.repl, x.repl * up * Math.sqrt(y)) + a * .08) * w * played;
   });
   const f5 = ageFactor(sp, pos, age + 4) / f0;
   return {dv: dv / WSUM, age, f5};
@@ -916,13 +945,41 @@ const STATUS_W = {win: [.65, .35], mid: [.5, .5], build: [.3, .7], new: [.5, .5]
 // ---- today's view: what each side banked since the deal, plus what it holds now ----
 const FUT = 2;   // future value counts as about two seasons of today's level (5-year window, discounted)
 const curLevel = (sp, i, x) => {
-  // today's per-game level: this season when there's enough of it, else what he did since the deal
-  const p = player(sp, i.pid), l = p.l && p.l[curSeason(sp)], mg = L(sp).min_games || 5;
-  return l && l.gp >= Math.max(3, Math.round(mg / 2)) ? l.avg : x.avg;
+  // today's per-game level, or what he did since the deal when there is nothing else
+  return DYN(sp) ? formLevel(sp, player(sp, i.pid)) || x.avg : x.avg;
 };
 function laterTrade(sp, t, tm, match) {
   return L(sp).trades.filter(t2 => !t2.reversed && t2.ms > t.ms && t2.sides[tm] && Object.entries(t2.sides).some(([k, its]) => k !== tm && its.some(match)))
     .sort((a, b) => a.ms - b.ms)[0];
+}
+// how much of a side's value is help right now; the rest is the five-year outlook
+const NOW_SHARE = {win: .45, mid: .35, build: .25, new: .35};
+// what one piece weighs on its own, used to split the return when several pieces were flipped together
+function nowValue(sp, i, lvl, repl) {   // help this season and next, so a player about to fade isn't paid twice
+  const p = player(sp, i.pid), pos = i.pos || p.pos, f = p.age != null ? Math.min(1, ageFactor(sp, pos, +p.age + 1) / Math.max(.03, ageFactor(sp, pos, +p.age))) : 1;
+  const one = a => Math.max(0, a - repl) + a * .08;
+  return (one(lvl) + one(lvl * f)) / 2;
+}
+function flipWeight(sp, i) {
+  if (i.k === "pick" && !i.pid) return pickVal(sp, i) * 1.8;
+  const x = assetValue(sp, i), lvl = curLevel(sp, i, x);
+  return .2 + FUT * dynastyValue(sp, {i, ...x, avg: lvl, value: Math.max(0, lvl - x.repl) + lvl * .08}).dv;
+}
+function flipShare(sp, i, t2, tm) {
+  const out = Object.entries(t2.sides).filter(([k]) => k !== tm).flatMap(([, its]) => its).filter(j => j.k !== "faab"), all = out.reduce((a, j) => a + flipWeight(sp, j), 0);
+  const me = out.find(j => i.pid ? j.pid === i.pid : j.k === "pick" && j.season === i.season && j.round === i.round && j.orig === i.orig) || i;
+  return all ? Math.min(1, flipWeight(sp, me) / all) : 1;
+}
+// a team that bought to win is judged on whether it won: every finished season since the deal moves its side up or down
+const RESULT = {champ: .12, final: -.05, po: -.12, miss: -.25};
+function seasonResults(sp, t, tm, st) {
+  const D = L(sp), mine = t.sides[tm] || [], sent = Object.entries(t.sides).filter(([k]) => k !== tm).flatMap(([, i]) => i);
+  const age = its => { const a = its.filter(i => i.k === "p" && i.pid && player(sp, i.pid).age != null).map(i => +player(sp, i.pid).age); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
+  const a = age(mine), b = age(sent), picks = its => its.filter(i => i.k === "pick").length;
+  const buy = st.k !== "build" && a != null && ((b == null && a >= 25) || (b != null && a - b >= 2) || (b != null && picks(sent) > picks(mine) && a >= b));
+  const out = D.seasons.filter(s => s >= t.s && D.champs[s] && D.champs[s].champ).map(s => ({s, r: D.champs[s].champ === tm ? "champ" : D.champs[s].runner === tm ? "final" : (D.playoffs[s] || []).some(g => g.po && (g.a === tm || g.b === tm)) ? "po" : "miss"}));
+  const adj = buy ? Math.max(-.4, Math.min(.3, out.reduce((x, o) => x + RESULT[o.r], 0) * (st.k === "new" ? .5 : 1))) : 0;
+  return {buy, out, adj};
 }
 const TODAYV = {};
 function todayValue(sp, t, tm, depth = 0) {
@@ -930,19 +987,20 @@ function todayValue(sp, t, tm, depth = 0) {
   if (key in TODAYV) return TODAYV[key];
   TODAYV[key] = {v: 0, bank: 0, wins: 0, title: 0, futV: 0, rows: []};   // guards against loops
   const base = leagueBase(sp), typ = L(sp).typical_start || base, SW = L(sp).reg_weeks || 14;
+  const st = teamStatus(sp, tm, t);
   let bank = 0, wins = 0, title = 0;
   const fut = [], rows = [];
   for (const i of t.sides[tm] || []) {
     if (i.k === "faab") continue;
     const row = {i, bank: 0, wins: 0, title: 0, fut: 0, state: ""};
     if (i.k === "pick" && !i.pid) {
-      const t2 = depth < 3 && laterTrade(sp, t, tm, j => j.k === "pick" && j.season === i.season && j.round === i.round && j.orig === i.orig && !j.pid);
-      if (t2) { const r = todayValue(sp, t2, tm, depth + 1), n = Object.entries(t2.sides).filter(([k]) => k !== tm).flatMap(([, its]) => its).filter(j => j.k !== "faab").length || 1; row.fut = r.v / n; row.state = "flipped"; row.flip = t2; }
-      else { row.fut = pickVal(sp, i) * 1.8; row.state = "pick"; }
+      const t2 = depth < 8 && laterTrade(sp, t, tm, j => j.k === "pick" && j.season === i.season && j.round === i.round && j.orig === i.orig && !j.pid);
+      if (t2) { row.fut = todayValue(sp, t2, tm, depth + 1).v * flipShare(sp, i, t2, tm); row.state = "flipped"; row.flip = t2; }
+      else { row.fut = pickVal(sp, i) * 1.8 * (PICK_ST[st.k] || 1); row.state = "pick"; }
     } else {
       const x = assetValue(sp, i), imp = i.imp || {};
       const pos = i.pos || player(sp, i.pid).pos || "";
-      const tS = typ * (replLevel(sp, pos) / base || 1);
+      const tS = typ * (playerRepl(sp, player(sp, i.pid), pos) / base || 1);
       row.bank = Math.max(0, ((imp.pts || 0) - (imp.st || 0) * tS) / SW);
       row.wins = (imp.won || 0) * base * .05;
       const q = imp.st ? (imp.pts / imp.st) / tS : 0;   // how good his starts were next to a typical starter there
@@ -950,17 +1008,19 @@ function todayValue(sp, t, tm, depth = 0) {
       if (i.now === tm) {
         const lvl = curLevel(sp, i, x);
         const d = dynastyValue(sp, {i, ...x, avg: lvl, value: Math.max(0, lvl - x.repl) + lvl * .08, inj: true});
-        row.fut = d.dv * FUT; row.state = "kept"; row.age = d.age; row.f5 = d.f5; row.inj = injTag(sp, i.pid);
+        const io = injOutlook(sp, i.pid), miss = io ? io.miss * (io.minor ? .4 : 1) : 0, sh = NOW_SHARE[st.k] ?? .35;
+        row.fut = FUT * (sh * nowValue(sp, i, lvl, x.repl) * (1 - miss * .5) + (1 - sh) * d.dv); row.state = "kept"; row.age = d.age; row.f5 = d.f5; row.inj = injTag(sp, i.pid);
       } else {
-        const t2 = depth < 3 && laterTrade(sp, t, tm, j => (j.k === "p" && j.pid === i.pid) || (i.k === "pick" && j.k === "pick" && j.season === i.season && j.round === i.round && j.orig === i.orig));
-        if (t2) { const r = todayValue(sp, t2, tm, depth + 1), n = Object.entries(t2.sides).filter(([k]) => k !== tm).flatMap(([, its]) => its).filter(j => j.k !== "faab").length || 1; row.fut = r.v / n; row.state = "flipped"; row.flip = t2; }
+        const t2 = depth < 8 && laterTrade(sp, t, tm, j => (j.k === "p" && j.pid === i.pid) || (i.k === "pick" && j.k === "pick" && j.season === i.season && j.round === i.round && j.orig === i.orig));
+        if (t2) { row.fut = todayValue(sp, t2, tm, depth + 1).v * flipShare(sp, i, t2, tm); row.state = "flipped"; row.flip = t2; }
         else row.state = i.now ? "gone" : "dropped";
       }
     }
     bank += row.bank; wins += row.wins; title += row.title; fut.push(row.fut); rows.push(row);
   }
   const futV = fut.sort((a, b) => b - a).reduce((a, v, k) => a + v * (DEPTH[k] ?? .05), 0);
-  return TODAYV[key] = {v: bank + wins + title + futV, bank, wins, title, futV, rows};
+  const sr = depth ? {buy: false, out: [], adj: 0} : seasonResults(sp, t, tm, st);
+  return TODAYV[key] = {v: (bank + wins + title + futV) * (1 + sr.adj), bank, wins, title, futV, rows, sr};
 }
 function tradeVerdict(sp, t) {
   const sides = Object.entries(t.sides).map(([tm, items]) => {
@@ -1013,8 +1073,8 @@ function tradeVerdict(sp, t) {
   } else if ((!t.calc && !sides.some(s => s.pieces.length)) || total < .01) {
     verdict = openPicks.length ? "Jury's out" : "Too early"; tone = "even";
     call = openPicks.length ? "This one is a bet on the future. Nothing in it has been used or played enough to judge." : "Nothing in this deal has a big enough sample to call it.";
-  } else if (A.value < leagueBase(sp) * .18 * (DYN(sp) ? FUT : 1)) {
-    small = margin >= .6 && A.value >= leagueBase(sp) * .07 * (DYN(sp) ? FUT : 1);
+  } else if (A.value < leagueBase(sp) * .18 * (DYN(sp) ? FUT : 1) || (DYN(sp) && gap < .1 && margin >= .4)) {   // little at stake, or a clear gap in a small deal
+    small = margin >= (DYN(sp) ? .4 : .6) && A.value >= leagueBase(sp) * .07 * (DYN(sp) ? FUT : 1);
     verdict = small ? "Small edge: " + A.name : "Too close to call"; tone = small ? "win" : "even";
     call = small ? pickOne(["Not much changed hands, but one side clearly did better.", "A minor deal with a clear, if small, winner.", "Low stakes, but the edge is real."]) : pickOne(["Nothing in this deal moves the needle either way.", "A small swap with little riding on it.", "Too little changed hands to pick a side."]);
   } else if (margin < .15 || gap < .1) {
@@ -1034,7 +1094,9 @@ function tradeVerdict(sp, t) {
     if (verdict === "Too close to call") return "B";
     if (small) return s === A ? "B+" : "C+";
     const sh0 = s.value / Math.max(.01, total) * sides.length;
-    const sh = gap < .3 ? 1 + Math.max(-.35, Math.min(.35, sh0 - 1)) : sh0;
+    const cap = gap < .15 ? .2 : .35;   // a clear edge in a small deal is still a small deal
+    const sh1 = gap < .3 ? 1 + Math.max(-cap, Math.min(cap, sh0 - 1)) : sh0;
+    const sh = s === A ? Math.max(1.15, sh1) : s === B && sides.length === 2 ? Math.min(.94, sh1) : sh1;   // the grades always agree with the verdict
     return sh >= 1.6 ? "A+" : sh >= 1.35 ? "A" : sh >= 1.15 ? "B+" : sh >= .95 ? "B" : sh >= .8 ? "C+" : sh >= .6 ? "C" : sh >= .4 ? "D" : "F";
   };
   const basisNote = x => x.basis === "healthy" ? " when healthy (no games since)" : x.basis === "blend" ? ` (only ${x.i.gp} game${x.i.gp > 1 ? "s" : ""} since, blended with his season)` : x.basis === "none" ? " (no games yet)" : ` over ${x.i.gp} games`;
@@ -1071,6 +1133,18 @@ function tradeVerdict(sp, t) {
   else bottom = `${days} days in, call it even game for game.`;
   return {verdict, tone, call, notes, bottom, days, sides: ranked, dyn: DYN(sp), win: tone === "win" && A ? A.tm : "=", grades: Object.fromEntries(sides.map(s => [s.tm, gradeOf(s)]))};
 }
+// everything a flipped piece turned into, step by step up to today
+function flipTrail(sp, t2, tm, depth = 0) {
+  const rows = todayValue(sp, t2, tm, depth + 1).rows;
+  return rows.map(r => { const n = r.i.n || pickName(sp, r.i); return r.state === "flipped" && depth < 6 ? `${n} (then flipped for ${flipTrail(sp, r.flip, tm, depth + 1)})` : n + (r.state === "dropped" ? " (since cut)" : ""); }).join(" and ") || "nothing on record";
+}
+const resultWord = {champ: "won the title", final: "lost in the final", po: "lost in the playoffs", miss: "missed the playoffs"};
+function resultLine(sp, tv, tm) {
+  const sr = tv.sr; if (!sr || !sr.buy) return "";
+  const o = L(sp).odds, live = o && o.season === curSeason(sp) && phase(sp) === "regular" ? (o.rows || []).find(r => r.t === tm) : null;
+  const bits = sr.out.map(q => `${q.s}: ${resultWord[q.r]}`); const now = live ? `${o.season}: ${live.title < 1 ? "under 1" : f0(live.title)}% title chance right now` : "";
+  return [bits.length ? bits.join("; ") + (sr.adj ? ` (${sr.adj > 0 ? "helps" : "hurts"} the grade)` : "") : "", now].filter(Boolean).join("; ");
+}
 function dynastyRead(sp, v) {
   const rows = v.sides.map(x => {
     const st = x.st || {}, tv = x.tv || {rows: []};
@@ -1085,10 +1159,10 @@ function dynastyRead(sp, v) {
     // today
     const nm = r => esc(r.i.n || pickName(sp, r.i));
     const now = tv.rows.map(r => r.state === "kept" ? `${nm(r)} still there${r.age != null ? ` (age ${Math.floor(r.age)}${r.f5 >= 1.03 ? ", rising" : r.f5 <= .97 ? ", past his peak" : ""}${r.inj ? "; " + esc(r.inj) : ""})` : r.inj ? ` (${esc(r.inj)})` : ""}`
-      : r.state === "flipped" ? `${nm(r)} flipped for ${esc((r.flip.sides[x.tm] || []).map(j => j.n || pickName(sp, j)).join(", ") || "picks")}`
+      : r.state === "flipped" ? `${nm(r)} flipped for ${esc(flipTrail(sp, r.flip, x.tm))}`
       : r.state === "pick" ? `${nm(r)} still to come`
       : r.state === "dropped" ? `${nm(r)} cut` : `${nm(r)} gone`).join("; ");
-    return `<li>${logo(sp, x.tm)}<div><b>${esc(x.name)}</b> <span class="vd-st ${esc(st.k || "")}">${esc(st.label || "")}</span>${where ? ` <span class="dim small">(${where})</span>` : ""}${dir ? `<small>At the deal: ${dir}${fit ? `, which ${fit}` : ""}</small>` : ""}<small>Since: ${since}</small>${now ? `<small>Today: ${now}</small>` : ""}</div></li>`;
+    return `<li>${logo(sp, x.tm)}<div><b>${esc(x.name)}</b> <span class="vd-st ${esc(st.k || "")}">${esc(st.label || "")}</span>${where ? ` <span class="dim small">(${where})</span>` : ""}${dir ? `<small>At the deal: ${dir}${fit ? `, which ${fit}` : ""}</small>` : ""}<small>Since: ${since}</small>${now ? `<small>Today: ${now}</small>` : ""}${resultLine(sp, tv, x.tm) ? `<small>Went for it: ${resultLine(sp, tv, x.tm)}</small>` : ""}</div></li>`;
   }).join("");
   return `<div class="vd-dyn"><div class="vd-dk">Dynasty read, from today</div><ul>${rows}</ul></div>`;
 }
@@ -1123,7 +1197,7 @@ function verdictBlock(sp, t) {
    <div class="vd-body"><p class="vd-call"><b>The JRMN desk:</b> ${linkNames(sp, tk ? esc(tk.t) : esc(v.call) + " " + v.bottom)}</p>
    ${v.dyn && !t.reversed ? linkNames(sp, dynastyRead(sp, v)) : ""}
    ${v.notes.map(n => `<div class="vd-n">${logo(sp, n.s.tm)}<div><b>${esc(n.s.name)}</b><div class="vd-ps">${linkNames(sp, line(n)) || '<span class="dim small">Nothing on record</span>'}</div></div></div>`).join("")}
-   <details class="how"><summary>How is this judged?</summary><p>${v.dyn ? "From today's view of a dynasty league. Each side gets credit for what it has already banked (starter points above a typical starter at the position, wins those points swung, and title runs the players started in), plus what it still holds. Players still on the roster are valued on their per-game level while healthy, carried over the next five years on an age curve for their position, so young players still climbing gain value and veterans past their peak lose it. Injuries are weighed by how serious they are, not by the tag: a day-to-day or a short absence barely moves the grade, while an injury expected to wipe out the rest of the season costs this season's value, and the worst ones (an Achilles, or a knee that has kept him out for weeks) also cost some of next season and a little after. With no return dates from Sleeper, the length is estimated from the body part and how long he has already been out. A player traded on is worth whatever he was flipped for, a player cut is worth nothing more, and unused picks are valued by round. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Where each team stood when it made the deal (contending, on the bubble or rebuilding) is shown for context." : "Points per game while healthy (games missed to injury don't count against anyone), compared with a typical rostered player at the same position. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Short samples since the trade are blended with the player's full season, and unused picks are valued by round."}</p></details></div></details>`;
+   <details class="how"><summary>How is this judged?</summary><p>${v.dyn ? "From today's view of a dynasty league. Each side gets credit for what it has already banked (starter points above a typical starter at the position, wins those points swung, and title runs the players started in), plus what it still holds. Players still on the roster are valued on their per-game level (this season, recent games and last season together, weighed for whether the team was contending or rebuilding at the time), carried over the next five years on an age curve for their position, so young players still climbing gain value and veterans past their peak lose it. Injuries are weighed by how serious they are, not by the tag: a day-to-day or a short absence barely moves the grade, and in basketball the first five games back from three or more weeks out count half, since players usually start slowly and recover, while an injury expected to wipe out the rest of the season costs this season's value, and the worst ones (an Achilles, or a knee that has kept him out for weeks) also cost some of next season and a little after. With no return dates from Sleeper, the length is estimated from the body part and how long he has already been out. The five-year outlook is only part of it: help right now counts too, and counts most for contenders. A player or pick traded on is worth his share of whatever he was flipped for, followed through every later deal up to today, and a player cut is worth nothing more. A team that got older or gave up picks to win is also judged on whether it did: a title lifts its grade, and each finished season without one lowers it, most of all a missed playoffs, and unused picks are valued by round. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Where each team stood when it made the deal (contending, on the bubble or rebuilding) decides how much weight win-now help and the future get." : "Points per game while healthy (games missed to injury don't count against anyone), compared with a typical rostered player at the same position. A side's best piece counts fully and extra pieces count for less, because lineup spots are limited. Short samples since the trade are blended with the player's full season, and unused picks are valued by round."}</p></details></div></details>`;
 }
 function tradeCard(sp, t) {
   if (t.partial) return partialCard(sp, t);
@@ -2480,11 +2554,8 @@ const calcPicks = (sp, tm) => {
 function calcPiece(sp, tok) {
   const m = /^k(\d{4})r(\d)o(\w+)$/.exec(tok);
   if (m) return {k: "pick", season: m[1], round: +m[2], orig: m[3]};
-  const p = player(sp, tok), ys = Object.keys(p.l).sort(), c = p.l[curSeason(sp)] || {gp: 0, avg: 0}, need = Math.max(3, Math.round((L(sp).min_games || 5) / 2));
-  const prev = p.l[ys.filter(y => y !== curSeason(sp)).pop()] || {gp: 0};
-  // a handful of games this season is blended with last season, the same way the trade overviews treat a small sample
-  const lvl = c.gp && c.gp < need && prev.gp > c.gp ? (c.avg * c.gp + prev.avg * need) / (c.gp + need) : null;
-  return {k: "p", pid: tok, n: p.n, pos: p.pos, gp: 0, tot: 0, avg: 0, ...(lvl != null ? {lvl} : {})};
+  const p = player(sp, tok), lvl = formLevel(sp, p);
+  return {k: "p", pid: tok, n: p.n, pos: p.pos, gp: 0, tot: 0, avg: 0, ...(lvl ? {lvl} : {})};
 }
 const calcTrade = (sp, [a, b], [ta, tb]) => {
   const w = Math.max(0, ...Object.values(L(sp).grid[curSeason(sp)] || {}).flatMap(x => Object.keys(x).map(Number))) + 1, side = (toks, to) => toks.map(k => { const i = calcPiece(sp, k); return i.k === "p" ? {...i, now: to} : i; });
@@ -2502,7 +2573,7 @@ function calcRead(sp, T, P) {
   // this season only, with time he is expected to miss taken off
   const now = S.map(s => s.pieces.map(p => p.value * (1 - (injOutlook(sp, p.i.pid)?.miss || 0))).sort((a, b) => b - a).reduce((a, q, k) => a + q * (DEPTH[k] ?? .05), 0));
   const nm = win < 0 ? "" : team(sp, T[win]).name, tiny = hi < base * .05;
-  const title = tiny ? "Nothing much here" : win < 0 ? "Fair trade" : m > .5 && (hi - Math.min(x, y)) / base / FUT > .3 ? `Lopsided: ${nm} win big` : m < .3 ? `Slight edge: ${nm}` : `${nm} win this one`;
+  const title = tiny ? "Nothing much here" : win < 0 ? "Fair trade" : m > .5 && (hi - Math.min(x, y)) / base / FUT > .3 ? `Lopsided: ${nm} win big` : m < .3 || /^Small/.test(v.verdict) ? `Slight edge: ${nm}` : `${nm} win this one`;
   return {t, v, S, val: [x, y], now, win, m, title, tiny, pts: [x, y].map(q => Math.round(q / worthMax(sp) * 100))};
 }
 function calcFix(sp, T, P, r) {                                // one more piece from the side that's ahead that would even it out
@@ -2528,6 +2599,16 @@ function calcSheet(sp, tm, chosen, done) {                     // choose pieces:
 }
 const unlockScroll = () => { if (!document.querySelector("dialog[open]")) document.documentElement.classList.remove("noscroll"); };
 const tradeTabs = (sp, on) => DYN(sp) ? `<nav class="seg tseg" aria-label="Trades"><a href="#${sp}-trades" ${on ? "" : 'aria-current="page"'}>All trades</a><a href="#${sp}-calc" ${on ? 'aria-current="page"' : ""}>Trade calculator</a></nav>` : "";
+// one plain line per piece: what its value is made of
+function pieceWhy(sp, tok, k) {
+  const i = calcPiece(sp, tok);
+  if (i.k === "pick") { const q = pickSpot(sp, i); return [pickName(sp, i), i.round > 1 ? "later rounds rarely turn into starters" : q > 1 ? "likely a top-three pick, since that team is near the bottom" : q < 1 ? "likely a late first, since that team is near the top" : "valued like an average first", k === "build" ? "worth a bit more to a rebuilding team" : k === "win" ? "worth a bit less to a contender" : ""]; }
+  const p = player(sp, tok), lv = formLevel(sp, p), d = lv - playerRepl(sp, p), c = p.l[curSeason(sp)] || {gp: 0}, f5 = p.age != null ? ageFactor(sp, p.pos, +p.age + 4) / Math.max(.03, ageFactor(sp, p.pos, +p.age)) : 1, hot = p.rf != null && c.gp ? p.rf - c.avg : 0, io = injOutlook(sp, tok);
+  return [p.n, `plays like ${f1(lv)} a game, ${Math.abs(d) < .5 ? "about typical" : f1(Math.abs(d)) + (d > 0 ? " above" : " below") + " a typical player"} at ${posOf(p).join("/")}`,
+    p.age != null ? `${Math.floor(p.age)} years old, ${f5 >= 1.03 ? "still rising" : f5 <= .6 ? "near the end" : f5 < .9 ? "heading past his peak" : "in his prime"}` : "",
+    Math.abs(hot) >= lv * .1 ? `${hot > 0 ? "hot" : "cold"} lately (${f1(p.rf)} over his last ${sp === "nba" ? 15 : 4})` : "", io && io.sev ? io.sev : "",
+    k === "build" && f5 >= 1.03 ? "youth suits a rebuilding team" : k === "win" && f5 < 1.03 && d > 1 ? "win-now help suits a contender" : ""];
+}
 function lgCalc(sp, head, a = "", b = "") {
   const D = L(sp), T = [], P = [];
   [a, b].forEach((arg, i) => { const [t, ...k] = String(arg || "").split("_"); T[i] = D.teams[t] && !T.includes(t) ? t : ""; const own = T[i] ? new Set([...(D.rosters[t] || []), ...calcPicks(sp, t)]) : new Set(); P[i] = [...new Set(k)].filter(x => own.has(x)); });
@@ -2556,14 +2637,15 @@ function lgCalc(sp, head, a = "", b = "") {
     const more = T.findIndex((_, i) => P[1 - i].length > P[i].length);
     res = `<section class="band alt" id="cres"><div class="wrap"><div class="cres"><div class="cres-top"><div><p class="small dim">Trade idea, judged like the trade overviews</p><h2>${esc(r.title)}</h2></div><button type="button" class="shb" data-share="calc|${sp}">${SHARE_ICON}Share this idea</button></div>
      <div class="cres-g">${r.S.map(line).join("")}</div>
-     ${bar("Overall value over the next five years", r.val)}${share ? bar("Help this season only, injuries included", r.now) : ""}
+     ${bar("Overall value, now and long term", r.val)}${share ? bar("Help this season only, injuries included", r.now) : ""}
+     <div class="cwhy"><h3>Why these grades</h3>${r.S.map((x, i) => `<p><b>${esc(x.name)} get</b></p><ul>${P[1 - i].map(k => { const [n, ...w] = pieceWhy(sp, k, x.st && x.st.k); return `<li><b>${esc(n)}</b>: ${esc(w.filter(Boolean).join("; "))}.</li>`; }).join("")}</ul>`).join("")}</div>
      ${more >= 0 && r.win === 1 - more ? `<p class="small dim">${tname(sp, T[more])} get more pieces, but each extra piece counts for less because only so many can start.</p>` : ""}
      ${r.win >= 0 && !r.tiny ? `<div class="cfix"><h3>What would even it out</h3>${fix.length ? `<p class="small dim">Tap one and ${tname(sp, T[r.win])} add it to the deal.</p><div class="cfix-l">${fix.map(z => { const i = calcPiece(sp, z.k); return `<button type="button" data-cf="${esc(z.k)}"><span>+ ${esc(i.n || pickName(sp, i))}</span><small>value ${worth(sp, z.k)}</small></button>`; }).join("")}</div>` : `<p class="small dim">No single extra piece from ${tname(sp, T[r.win])} balances it. Try taking something out instead.</p>`}</div>` : ""}
      </div></div></section>`;
   } else if (T[0] && T[1]) res = `<section class="band alt"><div class="wrap"><p class="dim" style="margin:0">Add at least one piece from each team to see the grades.</p></div></section>`;
   return head("Trade calculator", "Build a trade between any two teams and see how it grades out. Just for fun: nothing here is a real offer.") + `
   <section class="band"><div class="wrap"><div class="ctop">${tradeTabs(sp, 1)}${T[0] || T[1] ? '<button type="button" id="cclear" class="linkish">Start over</button>' : ""}</div>${lost > 0 && (T[0] || T[1]) && a ? `<p class="small dim">Some pieces in this link have changed teams since, so they were left out.</p>` : ""}<div class="cgrid">${col(0)}${col(1)}</div></div></section>${res}
-  <section class="band"><div class="wrap"><details class="how"><summary>How does it grade?</summary><p>It uses the same formula as the trade overviews. Players are valued on their points per game against a typical player at their position, carried over the next five years on an age curve, with serious injuries counted. Picks are valued by round and year. The trade value number compares one piece with the most valuable player in the league, who is 100. The best piece in a deal counts in full and each extra one counts for less, so a pile of bench players doesn't add up to a star.</p></details></div></section>`;
+  <section class="band"><div class="wrap"><details class="how"><summary>How does it grade?</summary><p>It uses the same formula as the trade overviews. Each player's level mixes this season, his recent games and last season, in the amounts that best predicted real results. That level is compared with a typical player at any position he can fill, then judged on two things, help right now and the next five years on an age curve, with serious injuries counted and extra credit for young players with room to grow. Team status counts too: contenders get more from help right now, rebuilding teams get more from youth and picks. Picks are valued by round and year, and next year's firsts also by where the original team stands. The trade value number compares one piece with the most valuable player in the league, who is 100. The best piece in a deal counts in full and each extra one counts for less, so a pile of bench players doesn't add up to a star.</p></details></div></section>`;
 }
 
 // ===================== SHARE IMAGES =====================
